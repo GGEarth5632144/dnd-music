@@ -29,6 +29,15 @@ export function registerMediaScheme(): void {
 export function handleMediaProtocol(library: LibraryService): void {
   protocol.handle('media', async (request) => {
     const url = new URL(request.url)
+    if (url.hostname === 'scene') {
+      // media://scene/<sceneId>: the scene's background picture (the query only busts the cache).
+      const sceneId = decodeURIComponent(url.pathname.replace(/^\//, ''))
+      const scene = library.view().scenes.find((s) => s.id === sceneId)
+      const path = scene ? library.sceneImagePath(scene) : null
+      if (!path) return new Response('Not found', { status: 404 })
+      const body = Readable.toWeb(createReadStream(path)) as ReadableStream
+      return new Response(body, { status: 200, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=31536000' } })
+    }
     if (url.hostname !== 'track') return new Response('Not found', { status: 404 })
     const track = library.findTrack(decodeURIComponent(url.pathname.replace(/^\//, '')))
     if (!track) return new Response('Not found', { status: 404 })

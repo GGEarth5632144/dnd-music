@@ -26,7 +26,7 @@ function manifest(version: number, extraTrack = false): Manifest {
   }
 }
 
-const empty = (): Library => ({ schemaVersion: 1, packVersion: 0, tracks: [], tabs: [], sfxPads: [], scenes: [], scenesSeeded: false })
+const empty = (): Library => ({ schemaVersion: 2, packVersion: 0, tracks: [], tabs: [], sfxPads: [], scenes: [], scenesSeeded: false })
 
 describe('applyManifest', () => {
   it('seeds tabs, tracks and pads on first run', () => {

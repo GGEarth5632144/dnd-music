@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  ArchiveIcon,
   ArrowCounterClockwiseIcon,
   CheckCircleIcon,
+  DownloadSimpleIcon,
   FolderOpenIcon,
   HardDrivesIcon,
   ScrollIcon,
   TruckIcon,
+  UploadSimpleIcon,
   WarningIcon,
   XCircleIcon
 } from '@phosphor-icons/react'
-import type { LibraryLocation, LibraryMoveProgress } from '@shared/types'
+import type { BackupInfo, LibraryLocation, LibraryMoveProgress, TransferProgress } from '@shared/types'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,9 +29,10 @@ import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Progress } from '@renderer/components/ui/progress'
 import { Spinner } from '@renderer/components/ui/spinner'
+import { Switch } from '@renderer/components/ui/switch'
 import { ApiError, call, subscribe } from '../../lib/api'
 import { formatBytes } from '../../lib/format'
-import { attempt } from '../../lib/store'
+import { attempt, succeeded, useStore } from '../../lib/store'
 import { codeText } from '../../lib/toast'
 import { Group, Row } from '../../components/common'
 
@@ -40,6 +44,143 @@ type MoveState =
   | { stage: 'confirm'; path: string; freeBytes: number | null; back: boolean }
   | { stage: 'moving'; path: string; progress: LibraryMoveProgress | null }
   | { stage: 'failed'; message: string }
+
+type TransferState = { kind: 'export' | 'import' | 'restore'; progress: TransferProgress | null } | null
+
+/**
+ * Backups (made automatically before each update, or by hand) and moving a whole setup to another PC as one
+ * .dndmusic file. Restoring or importing replaces the current data, so both ask first and keep a backup of it.
+ */
+function DataSection() {
+  const { t } = useTranslation()
+  const lang = useStore((s) => s.app!.language)
+  const openDialog = useStore((s) => s.openDialog)
+  const [backups, setBackups] = useState<BackupInfo[] | null>(null)
+  const [includeAudio, setIncludeAudio] = useState(true)
+  const [transfer, setTransfer] = useState<TransferState>(null)
+  const [restarting, setRestarting] = useState(false)
+
+  const refresh = useCallback(() => {
+    void attempt(call('backups.list')).then((list) => list && setBackups(list))
+  }, [])
+  useEffect(refresh, [refresh])
+  useEffect(() => subscribe('transfer.progress', (progress) => setTransfer((prev) => (prev ? { ...prev, progress } : prev))), [])
+
+  const version = (v: string): string => (v === 'older' ? t('settings.data.olderVersion') : v)
+  const when = (ms: number): string =>
+    new Date(ms).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+
+  const backupNow = async (): Promise<void> => {
+    if (await attempt(call('backups.create'))) refresh()
+  }
+
+  const restore = (backup: BackupInfo): void =>
+    openDialog({
+      type: 'confirm',
+      danger: true,
+      confirmLabel: t('settings.data.restore'),
+      message: t('settings.data.restoreConfirm', { date: when(backup.createdAt) }),
+      onConfirm: () => {
+        setTransfer({ kind: 'restore', progress: null })
+        void succeeded(call('backups.restore', { id: backup.id })).then((ok) => {
+          if (ok) setRestarting(true)
+          else setTransfer(null)
+        })
+      }
+    })
+
+  const exportSetup = async (): Promise<void> => {
+    setTransfer({ kind: 'export', progress: null })
+    const path = await attempt(call('data.export', { includeAudio }))
+    setTransfer(null)
+    if (path) useStore.getState().pushToast({ level: 'success', code: 'ui.settings.data.exported', params: { path } })
+  }
+
+  const importSetup = (): void =>
+    openDialog({
+      type: 'confirm',
+      danger: true,
+      confirmLabel: t('settings.data.importButton'),
+      message: t('settings.data.importConfirm'),
+      onConfirm: () => {
+        setTransfer({ kind: 'import', progress: null })
+        void attempt(call('data.import')).then((done) => {
+          if (done) setRestarting(true)
+          else setTransfer(null)
+        })
+      }
+    })
+
+  const busy = transfer !== null || restarting
+  const percent = transfer?.progress ? (transfer.progress.done / Math.max(1, transfer.progress.total)) * 100 : 0
+
+  return (
+    <div className="space-y-8" data-testid="settings-data">
+      <Group title={t('settings.data.backupsTitle')} footer={t('settings.data.backupsHint')}>
+        <Row label={t('settings.data.backupNow')} hint={t('settings.data.backupNowHint')}>
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => void backupNow()}>
+            <ArchiveIcon data-icon="inline-start" />
+            {t('settings.data.backupButton')}
+          </Button>
+        </Row>
+        {backups === null ? (
+          <Row label={<Spinner className="size-3" />} />
+        ) : backups.length === 0 ? (
+          <Row label={<span className="text-muted-foreground">{t('settings.data.noBackups')}</span>} />
+        ) : (
+          backups.map((backup) => (
+            <Row
+              key={backup.id}
+              label={
+                <span className="flex items-center gap-2">
+                  {when(backup.createdAt)}
+                  <Badge variant="secondary">{t(`settings.data.reasons.${backup.reason}`, { version: version(backup.appVersion) })}</Badge>
+                </span>
+              }
+              hint={t('settings.data.backupContents', { tracks: backup.trackCount, scenes: backup.sceneCount, version: version(backup.appVersion) })}
+            >
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => restore(backup)}>
+                <ArrowCounterClockwiseIcon data-icon="inline-start" />
+                {t('settings.data.restore')}
+              </Button>
+            </Row>
+          ))
+        )}
+      </Group>
+
+      <Group title={t('settings.data.transferTitle')} footer={t('settings.data.transferHint')}>
+        <Row label={t('settings.data.includeAudio')} hint={t('settings.data.includeAudioHint')}>
+          <Switch checked={includeAudio} disabled={busy} onCheckedChange={setIncludeAudio} />
+        </Row>
+        <Row label={t('settings.data.exportLabel')} hint={t('settings.data.exportHint')}>
+          <Button size="sm" disabled={busy} onClick={() => void exportSetup()}>
+            <DownloadSimpleIcon data-icon="inline-start" />
+            {t('settings.data.exportButton')}
+          </Button>
+        </Row>
+        <Row label={t('settings.data.importLabel')} hint={t('settings.data.importHint')}>
+          <Button variant="secondary" size="sm" disabled={busy} onClick={importSetup}>
+            <UploadSimpleIcon data-icon="inline-start" />
+            {t('settings.data.importButton')}
+          </Button>
+        </Row>
+        {(transfer || restarting) && (
+          <Row
+            label={
+              <span className="flex items-center gap-2">
+                <Spinner className="size-3.5" />
+                {restarting ? t('settings.data.restarting') : t(`settings.data.working.${transfer!.kind}`)}
+              </span>
+            }
+            hint={restarting ? t('settings.storage.doNotClose') : undefined}
+          >
+            {transfer?.progress && !restarting && <Progress value={percent} className="h-1.5 w-40" />}
+          </Row>
+        )}
+      </Group>
+    </div>
+  )
+}
 
 export function StorageSection() {
   const { t } = useTranslation()
@@ -133,6 +274,8 @@ export function StorageSection() {
           </Row>
         )}
       </Group>
+
+      <DataSection />
 
       <Group title={t('settings.storage.logsTitle')}>
         <Row label={t('settings.openLogs')} hint={t('settings.storage.logsHint')}>

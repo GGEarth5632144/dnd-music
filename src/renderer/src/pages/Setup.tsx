@@ -20,7 +20,7 @@ function Steps({ labels, current }: { labels: string[]; current: number }) {
     <ol className="flex gap-2">
       {labels.map((label, i) => (
         <li key={label} className="flex flex-1 flex-col gap-2">
-          <span className={cn('h-1 rounded-full transition-colors', i <= current ? 'bg-primary' : 'bg-foreground/10')} />
+          <span className={cn('h-1 rounded-full transition-colors', i <= current ? 'bg-primary' : 'bg-secondary')} />
           <span className={cn('flex items-center gap-1.5 truncate text-xs', i === current ? 'font-medium text-foreground' : 'text-muted-foreground')}>
             {i < current && <CheckIcon weight="bold" className="size-3 text-primary" />}
             {label}

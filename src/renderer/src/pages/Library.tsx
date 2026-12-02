@@ -146,7 +146,7 @@ export function LibraryPage() {
             <ArrowsLeftRightIcon data-icon="inline-start" />
             {t('tracks.bulkMove')}
           </Button>
-          <InputGroup className="h-8 w-60 bg-background/60">
+          <InputGroup className="h-8 w-60 bg-card">
             <InputGroupAddon>
               <TagIcon />
             </InputGroupAddon>

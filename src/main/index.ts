@@ -1,8 +1,11 @@
 import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { app, dialog, nativeTheme, shell, type BrowserWindow } from 'electron'
 import type { IpcEventName, IpcEvents } from '@shared/ipc'
 import { SUPPORTED_EXTENSIONS, type AppState, type LibraryMoveProgress, type Toast } from '@shared/types'
 import { destroyAllSources } from './audio/ffmpeg-source'
+import { backupOnVersionChange, createBackup, listBackups, restoreBackup } from './backups'
+import { exportSetup, extractSetupFiles, mergeImportedLibrary, mergeImportedSettings, readSetup, TRANSFER_EXTENSION } from './data-transfer'
 import { BotService } from './discord/bot'
 import { fetchBotInfo, inviteUrl } from './discord/rest'
 import { VoiceService } from './discord/voice'
@@ -16,6 +19,7 @@ import { logger } from './logger'
 import { handleMediaProtocol, registerMediaScheme } from './media-protocol'
 import { getPaths } from './paths'
 import { PlaybackController } from './playback'
+import { IMAGE_EXTENSIONS, storeSceneImage } from './scene-images'
 import { SettingsService } from './settings'
 import { clearToken, loadToken, normalizeToken, saveToken } from './token'
 import { checkOnStartup, initUpdater, installUpdateNow, startDownload } from './updater'
@@ -53,6 +57,8 @@ function run(): void {
     const paths = getPaths()
     logger.info(`DND Music ${app.getVersion()} starting (electron ${process.versions.electron})`)
 
+    // Before anything reads (and possibly migrates) the data: keep a copy as the previous version left it.
+    const updateBackup = backupOnVersionChange(paths, app.getVersion())
     const settings = new SettingsService(paths)
     const library = new LibraryService(paths)
     const importer = new Importer(library, paths)
@@ -259,6 +265,16 @@ function run(): void {
       'scenes.update': ({ id, ...patch }) => library.updateScene(id, patch),
       'scenes.delete': ({ id }) => library.deleteScene(id),
       'scenes.reorder': ({ ids }) => library.reorderScenes(ids),
+      'scenes.pickImage': async ({ id }) => {
+        library.getScene(id)
+        const options = { properties: ['openFile'] as 'openFile'[], filters: [{ name: 'Images', extensions: [...IMAGE_EXTENSIONS] }] }
+        const picked = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+        const file = picked.canceled ? undefined : picked.filePaths[0]
+        if (!file) return null
+        const name = storeSceneImage(file, library.sceneImagesDir(), id)
+        return library.setSceneImage(id, name)
+      },
+      'scenes.clearImage': ({ id }) => library.setSceneImage(id, null),
 
       'playback.playTrack': ({ trackId, tabId }) => playback.playTrack(trackId, tabId),
       'playback.playTab': ({ tabId }) => playback.playTab(tabId),
@@ -290,8 +306,85 @@ function run(): void {
         return { path: target, freeBytes: freeBytes(target) }
       },
       'library.moveTo': ({ path }) => moveLibraryTo(path),
-      'library.resetLocation': () => moveLibraryTo(defaultRoot)
+      'library.resetLocation': () => moveLibraryTo(defaultRoot),
+
+      'backups.list': () => listBackups(paths),
+      'backups.create': () => {
+        library.flush()
+        settings.flush()
+        const info = createBackup(paths, 'manual', app.getVersion())
+        if (!info) throw new AppError('backups.nothing')
+        return info
+      },
+      'backups.restore': ({ id }) =>
+        replaceDataAndRestart(() => restoreBackup(paths, id, app.getVersion())),
+      'data.export': async ({ includeAudio }) => {
+        const stamp = new Date().toISOString().slice(0, 10)
+        const options = {
+          defaultPath: join(app.getPath('documents'), `DND Music ${stamp}.${TRANSFER_EXTENSION}`),
+          filters: [{ name: 'DND Music', extensions: [TRANSFER_EXTENSION] }]
+        }
+        const picked = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+        if (picked.canceled || !picked.filePath) return null
+        library.flush()
+        await exportSetup(
+          picked.filePath,
+          { library: library.snapshotData(), settings: settings.get(), appVersion: app.getVersion(), includeAudio },
+          { libraryRoot: paths.libraryRoot, filesDir: paths.filesDir, sceneImagesDir: library.sceneImagesDir() },
+          (p) => send('transfer.progress', p)
+        )
+        return picked.filePath
+      },
+      'data.import': async () => {
+        const options = {
+          properties: ['openFile'] as 'openFile'[],
+          filters: [{ name: 'DND Music', extensions: [TRANSFER_EXTENSION, 'zip'] }]
+        }
+        const picked = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+        const file = picked.canceled ? undefined : picked.filePaths[0]
+        if (!file) return false
+        const setup = await readSetup(file)
+        const nextLibrary = mergeImportedLibrary(setup.library, library.snapshotData(), setup.manifest.includesAudio)
+        const nextSettings = setup.settings ? mergeImportedSettings(setup.settings, settings.get()) : null
+        const transferPaths = { libraryRoot: paths.libraryRoot, filesDir: paths.filesDir, sceneImagesDir: library.sceneImagesDir() }
+        await replaceDataAndRestart(async () => {
+          createBackup(paths, 'import', app.getVersion())
+          await extractSetupFiles(file, transferPaths, (p) => send('transfer.progress', p))
+          writeFileSync(paths.libraryFile, JSON.stringify(nextLibrary, null, 2), 'utf8')
+          if (nextSettings) writeFileSync(paths.settingsFile, JSON.stringify(nextSettings, null, 2), 'utf8')
+          send('transfer.progress', { phase: 'done', done: 1, total: 1 })
+        })
+        return true
+      }
     })
+
+    /**
+     * Restore and import replace library.json / settings.json on disk. Playback stops (Windows cannot overwrite
+     * files in use), both services stop writing so nothing in memory lands on top, then the app restarts.
+     */
+    let replacing = false
+    const replaceDataAndRestart = async (work: () => void | Promise<void>): Promise<void> => {
+      if (replacing || moving) throw new AppError('library.moveBusy')
+      if (importer.busy) throw new AppError('import.busy')
+      replacing = true
+      playback.stopAllNow()
+      destroyAllSources()
+      library.freeze()
+      settings.freeze()
+      try {
+        await work()
+      } catch (error) {
+        library.unfreeze()
+        settings.unfreeze()
+        replacing = false
+        throw error
+      }
+      logger.info('Data replaced; restarting')
+      setTimeout(() => {
+        app.relaunch()
+        app.quit()
+      }, 800)
+    }
 
     const defaultRoot = paths.defaultLibraryRoot ?? paths.libraryRoot
     let moving = false
@@ -329,6 +422,22 @@ function run(): void {
     }
 
     if (paths.libraryMissing) toast({ level: 'error', code: 'library.locationMissing', params: { path: paths.libraryMissing } })
+    for (const issue of [library.loadIssue, settings.loadIssue]) {
+      if (!issue) continue
+      toast(
+        issue.kind === 'salvaged'
+          ? { level: 'error', code: 'data.salvaged', params: { count: issue.dropped } }
+          : { level: 'error', code: 'data.unreadable' }
+      )
+    }
+    if (updateBackup) {
+      // Versions before 2.1 did not record themselves, so the first backup cannot name the old version.
+      toast(
+        updateBackup.appVersion === 'older'
+          ? { level: 'info', code: 'backups.madeOnUpdateOlder' }
+          : { level: 'info', code: 'backups.madeOnUpdate', params: { version: updateBackup.appVersion } }
+      )
+    }
 
     const initial = settings.get()
     win = createMainWindow(initial.compact, initial.alwaysOnTop, initial.appearance)
@@ -344,6 +453,7 @@ function run(): void {
 
     // Automated smoke test hook: DND_MUSIC_CAPTURE=<png path> renders the UI, saves a screenshot and exits.
     // DND_MUSIC_CAPTURE_CLICK=<data-testid> clicks one element first (for example to skip the setup wizard).
+    // DND_MUSIC_CAPTURE_SCROLL=<data-testid> scrolls one element into view just before the screenshot.
     const capturePath = process.env.DND_MUSIC_CAPTURE
     if (capturePath) {
       const clickIds = (process.env.DND_MUSIC_CAPTURE_CLICK ?? '')
@@ -365,9 +475,15 @@ function run(): void {
           }, 1200 + i * 400)
         })
         setTimeout(() => {
-          void win
-            ?.capturePage()
-            .then((image) => writeFileSync(capturePath, image.toPNG()))
+          // DND_MUSIC_CAPTURE_SCROLL=<data-testid> scrolls that element into view first (inside a long dialog, say).
+          const scrollId = (process.env.DND_MUSIC_CAPTURE_SCROLL ?? '').replace(/[^\w-]/g, '')
+          const scrolled = scrollId
+            ? win?.webContents.executeJavaScript(`document.querySelector('[data-testid="${scrollId}"]')?.scrollIntoView({ block: 'start' })`)
+            : Promise.resolve()
+          void Promise.resolve(scrolled)
+            .then(() => new Promise((resolve) => setTimeout(resolve, 300)))
+            .then(() => win?.capturePage())
+            .then((image) => image && writeFileSync(capturePath, image.toPNG()))
             .catch((error: unknown) => logger.error('Capture failed', error))
             .finally(() => app.quit())
         }, importPath ? 9000 : 3000)

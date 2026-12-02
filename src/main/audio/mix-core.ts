@@ -29,6 +29,8 @@ export class Layer {
   private step = 0
   framesPlayed = 0
   stopping = false
+  /** Paused: fades to silence, then stops reading its source so it resumes from the same spot. */
+  held = false
   done = false
 
   constructor(
@@ -65,6 +67,25 @@ export class Layer {
   stop(fadeMs: number): void {
     this.stopping = true
     this.fadeTo(0, fadeMs)
+  }
+
+  /** Fades out and freezes in place (pause). */
+  hold(fadeMs: number): void {
+    if (this.stopping) return
+    this.held = true
+    this.fadeTo(0, fadeMs)
+  }
+
+  /** Fades back in from where it was held (resume). */
+  release(fadeMs: number): void {
+    if (this.stopping || !this.held) return
+    this.held = false
+    this.fadeTo(1, fadeMs)
+  }
+
+  /** Held and already silent: the mixer neither reads it nor advances it. */
+  get frozen(): boolean {
+    return this.held && this.progress <= 0
   }
 
   /** Advances the fade by one sample and returns the amplitude to apply to that sample. */
@@ -152,6 +173,13 @@ export class MixCore {
     return this.layers.length
   }
 
+  /** Layers that can still make a sound (frozen paused layers do not count). */
+  get audibleCount(): number {
+    let n = 0
+    for (const layer of this.layers) if (!layer.frozen) n++
+    return n
+  }
+
   allLayers(): readonly Layer[] {
     return this.layers
   }
@@ -182,7 +210,7 @@ export class MixCore {
     acc.fill(0)
     for (const bus of Object.keys(this.buses) as Bus[]) this.buses[bus].fill(this.busRamps[bus])
     const master = this.busRamps.master
-    const sfxActive = this.layers.some((l) => l.bus === 'sfx' && !l.stopping && !l.source.finished)
+    const sfxActive = this.layers.some((l) => l.bus === 'sfx' && !l.stopping && !l.held && !l.source.finished)
     this.duck.target = sfxActive ? this.duckGain : 1
     this.duck.fill(this.duckRamp)
     if (this.duck.value !== 1 || this.duckRamp[0] !== 1) {
@@ -194,6 +222,11 @@ export class MixCore {
 
     const ended: [Layer, LayerEndReason][] = []
     for (const layer of this.layers) {
+      if (layer.frozen) {
+        // Paused: keep the source where it is. A paused layer that is stopped (e.g. Stop while paused) ends now.
+        if (layer.stopping) ended.push([layer, 'stopped'])
+        continue
+      }
       const frame = layer.source.readFrame()
       if (frame) {
         const busRamp = this.busRamps[layer.bus]

@@ -9,12 +9,13 @@ import {
   type AudioPlayer,
   type VoiceConnection
 } from '@discordjs/voice'
-import { MAX_AMBIENCE_LAYERS, type AppState, type Bus, type PlaybackMode, type Track } from '@shared/types'
+import { MAX_AMBIENCE_LAYERS, type AppState, type Bus, type PlaybackMode, type Scene, type Track } from '@shared/types'
 import { dbToGain, FRAME_MS } from './audio/constants'
 import { FfmpegSource, type SourceInput } from './audio/ffmpeg-source'
 import { Layer, MixCore, type FrameSource, type LayerBus, type LayerEndReason } from './audio/mix-core'
 import { OpusMixerStream } from './audio/opus-stream'
 import { AppError } from './errors'
+import { sceneSetsMusic } from './library/scenes'
 import type { LibraryService } from './library/service'
 import { logger } from './logger'
 import type { SettingsService } from './settings'
@@ -23,6 +24,9 @@ const START_FADE_MS = 400
 const PANIC_FADE_MS = 1000
 const MAX_MUSIC_LAYERS = 3
 const POSITION_TICK_FRAMES = 25 // emit position updates every 500 ms
+/** Resuming uses the stop fade but never takes longer than this, so Play always feels immediate. */
+const RESUME_FADE_MAX_MS = 1500
+const UP_NEXT_COUNT = 5
 
 /** Chime used by the setup wizard's "test sound" button. */
 const TEST_TONE =
@@ -74,6 +78,8 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   private queue: string[] = []
   private queueIndex = -1
   private mode: PlaybackMode = 'shuffle'
+  /** false = the queue plays once and then the music ends (a scene whose songs are followed by silence). */
+  private loopQueue = true
   private activeTabId: string | null = null
   private activeSceneId: string | null = null
   private readonly ambience = new Map<string, Layer>()
@@ -81,6 +87,8 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   /** Which track each live layer is decoding, so a track can be released before its file is deleted. */
   private readonly layerTracks = new Map<string, string>()
   private frameCounter = 0
+  private randomTimer: NodeJS.Timeout | null = null
+  private pauseCheckPending = false
 
   constructor(
     private readonly library: LibraryService,
@@ -123,6 +131,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       music: this.music
         ? { trackId: this.music.trackId, positionMs: this.music.layer.positionMs, durationMs: this.music.durationMs }
         : null,
+      upNext: this.upNext(),
       ambience: [...this.ambience.keys()],
       sfx: this.sfx.map((s) => s.padId),
       volumes: this.settings.get().volumes
@@ -139,6 +148,9 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       return this.changed()
     }
     this.activeSceneId = null
+    this.clearRandomSfx()
+    this.unpause()
+    this.loopQueue = true
     if (tabId) {
       const tab = this.library.getTab(tabId)
       const ids = this.library.playableMusic(tabId).map((t) => t.id)
@@ -157,6 +169,8 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
 
   playTab(tabId: string): void {
     const tab = this.library.getTab(tabId)
+    this.clearRandomSfx()
+    this.unpause()
     this.startTabMusic(tab.id, null)
     this.setAmbience(tab.ambienceIds)
     this.activeSceneId = null
@@ -164,28 +178,24 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   }
 
   /**
-   * Switches the whole mood at once: the playlist crossfades in, ambience loops that do not belong fade out
-   * and new ones fade in, and the music/ambience levels glide to the scene's balance. Picking the scene that is
-   * already playing keeps the current song instead of jumping to another one.
+   * Switches the whole mood at once: the scene's songs crossfade in (then the rest of its playlist, a repeat or
+   * silence), ambience loops that do not belong fade out and new ones fade in, the music/ambience levels glide to
+   * the scene's balance, and its random effects start. Picking the scene that is already playing keeps the
+   * current song instead of jumping to another one. A scene always means "play this now", even when paused.
    */
   playScene(sceneId: string): void {
     const scene = this.library.getScene(sceneId)
+    const wasActive = this.activeSceneId === scene.id
+    this.unpause()
     if (scene.volumes) {
       const volumes = { ...this.settings.get().volumes, ...scene.volumes }
       this.core.setVolume('music', volumes.music)
       this.core.setVolume('ambience', volumes.ambience)
       this.settings.update({ volumes })
     }
-    const tab = scene.music === 'tab' && scene.tabId ? this.library.view().tabs.find((t) => t.id === scene.tabId) : undefined
-    if (tab) {
-      const alreadyPlaying =
-        this.activeTabId === tab.id && this.music !== null && (!scene.startTrackId || this.music.trackId === scene.startTrackId)
-      if (!alreadyPlaying) this.startTabMusic(tab.id, scene.startTrackId)
-    } else if (scene.music === 'stop') {
-      this.fadeOutMusic(this.settings.get().playback.stopFadeMs)
-      this.queue = []
-      this.queueIndex = -1
-      this.activeTabId = null
+    if (sceneSetsMusic(scene)) {
+      const samePlaylist = scene.queue.length === 0 && scene.tabId !== null && scene.tabId === this.activeTabId
+      if (!(this.music && (wasActive || samePlaylist))) this.startSceneMusic(scene)
     }
     if (!scene.keepAmbience) {
       this.setAmbience(
@@ -195,16 +205,19 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
         })
       )
     }
-    // Choosing a scene means "play this now", even if the DM had paused.
-    this.userPaused = false
-    this.syncPause()
     this.activeSceneId = scene.id
+    this.scheduleRandomSfx(scene.id)
     this.changed()
   }
 
   next(): void {
     if (this.queue.length === 0) throw new AppError('playback.queueEmpty')
+    this.unpause()
+    const before = this.queueIndex
     this.advance(this.crossfadeFor(this.activeTabId))
+    // At the end of a queue that does not loop, Next simply ends the music.
+    if (this.queueIndex === -1 && before !== -1) this.fadeOutMusic(this.crossfadeFor(this.activeTabId))
+    this.changed()
   }
 
   stop(): void {
@@ -213,19 +226,24 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.queueIndex = -1
     this.activeTabId = null
     this.activeSceneId = null
+    this.clearRandomSfx()
     this.changed()
   }
 
+  /**
+   * Music and ambience fade out over the stop fade and freeze where they are; sound effects stay playable, so
+   * the DM can still fire a door creak during a pause. Resume fades them back in from the same spot.
+   */
   pause(): void {
+    if (this.userPaused) return
     this.userPaused = true
-    this.syncPause()
+    const fadeMs = this.settings.get().playback.stopFadeMs
+    for (const layer of this.core.allLayers()) if (layer.bus !== 'sfx') layer.hold(fadeMs)
     this.changed()
   }
 
   resume(): void {
-    this.userPaused = false
-    this.ensureStream()
-    this.syncPause()
+    this.unpause()
     this.changed()
   }
 
@@ -242,6 +260,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.core.removeWhere(() => true)
     this.layerTracks.clear()
     this.resetState()
+    this.userPaused = false
     this.syncPause()
     this.changed()
   }
@@ -257,6 +276,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       existing.stop(this.ambienceFadeMs)
       this.ambience.delete(trackId)
     } else {
+      this.unpause()
       this.startAmbience(trackId)
     }
     this.changed()
@@ -294,11 +314,19 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.changed()
   }
 
-  /** Keeps playback consistent after library edits (deleted tabs, hidden tracks). */
+  /** Keeps playback consistent after library edits (deleted tabs, hidden tracks, edited scenes). */
   reconcile(): void {
-    if (this.activeSceneId && !this.library.view().scenes.some((s) => s.id === this.activeSceneId)) {
-      this.activeSceneId = null
-      this.changed()
+    if (this.activeSceneId) {
+      const scene = this.library.view().scenes.find((s) => s.id === this.activeSceneId)
+      if (!scene) {
+        this.activeSceneId = null
+        this.clearRandomSfx()
+        this.changed()
+      } else if (scene.randomSfx.padIds.length === 0) {
+        this.clearRandomSfx()
+      } else if (!this.randomTimer) {
+        this.scheduleRandomSfx(scene.id)
+      }
     }
     if (this.activeTabId && !this.library.view().tabs.some((t) => t.id === this.activeTabId)) {
       // The playing tab was deleted: let the current track finish, then stop.
@@ -312,6 +340,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   }
 
   dispose(): void {
+    this.clearRandomSfx()
     this.core.removeWhere(() => true)
     this.player.stop(true)
     this.stream?.destroy()
@@ -337,6 +366,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   }
 
   private resetState(): void {
+    this.clearRandomSfx()
     this.music = null
     this.queue = []
     this.queueIndex = -1
@@ -352,12 +382,97 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     const ids = this.library.playableMusic(tabId).map((t) => t.id)
     const start = startTrackId && ids.includes(startTrackId) ? startTrackId : null
     this.mode = tab.mode
+    this.loopQueue = true
     this.activeTabId = tabId
     this.queue = queueFrom(tab.mode, ids, start)
     this.queueIndex = start ? this.queue.indexOf(start) : this.queue.length > 0 ? 0 : -1
     const first = this.queue[this.queueIndex]
     if (first) this.startMusic(this.library.getTrack(first), this.crossfadeFor(tabId))
     else this.fadeOutMusic(this.crossfadeFor(tabId))
+  }
+
+  /** Queues the scene's own songs, then (by `then`) the rest of its playlist, and crossfades into the first. */
+  private startSceneMusic(scene: Scene): void {
+    const tab = scene.tabId ? this.library.view().tabs.find((t) => t.id === scene.tabId) : undefined
+    const playable = (id: string): boolean => {
+      const track = this.library.findTrack(id)
+      return !!track && track.kind === 'music' && !track.hidden
+    }
+    const songs = scene.queue.filter(playable)
+    const usesPlaylist = (scene.then === 'shuffle' || scene.then === 'sequential') && !!tab
+    const rest = usesPlaylist && tab ? this.library.playableMusic(tab.id).map((t) => t.id).filter((id) => !songs.includes(id)) : []
+    this.queue = [...songs, ...(scene.then === 'shuffle' ? shuffle(rest) : rest)]
+    this.mode = scene.then === 'shuffle' ? 'shuffle' : 'sequential'
+    this.loopQueue = scene.then !== 'stop'
+    this.activeTabId = usesPlaylist && tab ? tab.id : null
+    this.queueIndex = this.queue.length > 0 ? 0 : -1
+    const first = this.queue[0]
+    if (first) this.startMusic(this.library.getTrack(first), this.crossfadeFor(this.activeTabId))
+    else this.fadeOutMusic(this.settings.get().playback.stopFadeMs)
+  }
+
+  /** Any "play this" action ends a pause: held layers fade back in from where they stopped. */
+  private unpause(): void {
+    if (!this.userPaused) return
+    this.userPaused = false
+    const fadeMs = Math.min(this.settings.get().playback.stopFadeMs, RESUME_FADE_MAX_MS)
+    for (const layer of this.core.allLayers()) layer.release(fadeMs)
+    this.ensureStream()
+    this.syncPause()
+  }
+
+  private upNext(): string[] {
+    const out: string[] = []
+    if (this.queueIndex < 0) return out
+    for (let i = 1; i <= UP_NEXT_COUNT && i < this.queue.length; i++) {
+      let index = this.queueIndex + i
+      if (index >= this.queue.length) {
+        // A shuffled queue is reshuffled when it wraps, so what comes after the end is not known yet.
+        if (!this.loopQueue || this.mode === 'shuffle') break
+        index %= this.queue.length
+      }
+      out.push(this.queue[index]!)
+    }
+    return out
+  }
+
+  private clearRandomSfx(): void {
+    if (this.randomTimer) clearTimeout(this.randomTimer)
+    this.randomTimer = null
+  }
+
+  /** Plays one of the scene's random effects at a random moment within its range, again and again. */
+  private scheduleRandomSfx(sceneId: string): void {
+    this.clearRandomSfx()
+    const scene = this.library.view().scenes.find((s) => s.id === sceneId)
+    if (!scene || scene.randomSfx.padIds.length === 0) return
+    const { minSec, maxSec } = scene.randomSfx
+    const delayMs = (minSec + Math.random() * Math.max(0, maxSec - minSec)) * 1000
+    this.randomTimer = setTimeout(() => {
+      this.randomTimer = null
+      if (this.activeSceneId !== sceneId) return
+      if (!this.userPaused) this.playRandomSfx(sceneId)
+      this.scheduleRandomSfx(sceneId)
+    }, delayMs)
+    this.randomTimer.unref?.()
+  }
+
+  private playRandomSfx(sceneId: string): void {
+    const view = this.library.view()
+    const scene = view.scenes.find((s) => s.id === sceneId)
+    const pads = (scene?.randomSfx.padIds ?? [])
+      .map((id) => view.sfxPads.find((p) => p.id === id))
+      .filter((p): p is NonNullable<typeof p> => !!p && !p.hidden)
+    const pad = pads[Math.floor(Math.random() * pads.length)]
+    const track = pad ? this.library.findTrack(pad.trackId) : undefined
+    if (!pad || !track || track.hidden) return
+    try {
+      // A little variation in loudness keeps a repeated sound from feeling mechanical.
+      this.startSfxLayer(track, pad.volume * (0.65 + Math.random() * 0.35), pad.id)
+      this.changed()
+    } catch (error) {
+      logger.warn('Random effect failed', error)
+    }
   }
 
   private startMusic(track: Track, crossfadeMs: number): void {
@@ -396,6 +511,12 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     if (this.queue.length === 0) return
     let nextIndex = this.queueIndex + 1
     if (nextIndex >= this.queue.length) {
+      if (!this.loopQueue) {
+        // The scene's songs are done and silence follows: let the last one finish on its own.
+        this.queue = []
+        this.queueIndex = -1
+        return
+      }
       nextIndex = 0
       if (this.mode === 'shuffle' && this.queue.length > 2) {
         const last = this.queue[this.queue.length - 1]
@@ -514,6 +635,14 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       }
     }
     if (++this.frameCounter % POSITION_TICK_FRAMES === 0 && this.music) this.emit('changed')
+    // Once a pause has faded everything out, stop streaming silence to Discord (deferred out of the mix call).
+    if (this.userPaused && !this.pauseCheckPending && this.core.audibleCount === 0) {
+      this.pauseCheckPending = true
+      setImmediate(() => {
+        this.pauseCheckPending = false
+        this.syncPause()
+      })
+    }
   }
 
   private ensureStream(): void {
@@ -522,9 +651,9 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.player.play(createAudioResource(this.stream, { inputType: StreamType.Opus }))
   }
 
-  /** Pauses the Discord player when the user paused or nothing is audible, so the bot does not stream silence. */
+  /** Pauses the Discord player when nothing is audible (idle, or paused with no effect playing). */
   private syncPause(): void {
-    const shouldPause = this.userPaused || this.core.layerCount === 0
+    const shouldPause = this.core.audibleCount === 0
     const status = this.player.state.status
     if (shouldPause && status === AudioPlayerStatus.Playing) this.player.pause(true)
     else if (!shouldPause && status === AudioPlayerStatus.Paused) this.player.unpause()

@@ -230,31 +230,70 @@ export function PlaybackProgress() {
   )
 }
 
+/** Shown when the DM makes the player taller: the next songs in the queue, in order. */
+function UpNext() {
+  const { t } = useTranslation()
+  const upNext = useStore((s) => s.app!.playback.upNext)
+  const tracks = useStore((s) => s.library!.tracks)
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden border-t border-border pt-2" data-testid="up-next">
+      <span className="text-[0.6875rem] font-medium text-muted-foreground">{t('player.upNext')}</span>
+      {upNext.length === 0 ? (
+        <span className="text-xs text-muted-foreground">{t('player.upNextEmpty')}</span>
+      ) : (
+        <ol className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-1.5">
+          {upNext.map((id, i) => {
+            const track = tracks.find((x) => x.id === id)
+            return (
+              <li key={`${id}-${i}`} className="flex h-9 min-w-0 items-center gap-2 rounded-xl bg-secondary px-3 text-xs">
+                <span className="w-3 shrink-0 text-muted-foreground tabular-nums">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate">{track?.title ?? '?'}</span>
+                {track && <span className="shrink-0 text-muted-foreground tabular-nums">{formatDuration(track.durationMs)}</span>}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+/** Above this share of the window the player has room for the up-next list. */
+const UP_NEXT_FROM = 16
+
 /** Bottom player card: what is playing, transport with progress, then the mixer and panic button. */
-export function NowPlaying() {
+export function NowPlaying({ size }: { size: number }) {
   const showMixer = useStore((s) => s.settings!.layout.showMixer)
   return (
-    <footer className="mx-3 mb-3 grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(16rem,26rem)_minmax(0,1fr)] items-center gap-6 rounded-3xl bg-card px-4 py-3 ring-1 ring-foreground/5">
-      <NowPlayingInfo />
-      <div className="flex flex-col items-center gap-1.5">
-        <Transport size="lg" />
-        <PlaybackProgress />
+    // The height is a share of the window, but never less than its content needs (min-h-fit).
+    <footer
+      className="mx-3 mb-3 flex min-h-fit shrink-0 flex-col gap-3 rounded-3xl bg-card px-4 py-3 ring-1 ring-foreground/5"
+      style={{ height: `${size}%` }}
+      data-testid="player"
+    >
+      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(16rem,26rem)_minmax(0,1fr)] items-center gap-6">
+        <NowPlayingInfo />
+        <div className="flex flex-col items-center gap-1.5">
+          <Transport size="lg" />
+          <PlaybackProgress />
+        </div>
+        <div className="flex items-center justify-end gap-3">
+          {showMixer ? (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+              {BUSES.map((bus) => (
+                <BusSlider key={bus} bus={bus} className="w-28" />
+              ))}
+            </div>
+          ) : (
+            <>
+              <BusSlider bus="master" className="w-32" />
+              <MixerPopover />
+            </>
+          )}
+          <PanicButton />
+        </div>
       </div>
-      <div className="flex items-center justify-end gap-3">
-        {showMixer ? (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-            {BUSES.map((bus) => (
-              <BusSlider key={bus} bus={bus} className="w-28" />
-            ))}
-          </div>
-        ) : (
-          <>
-            <BusSlider bus="master" className="w-32" />
-            <MixerPopover />
-          </>
-        )}
-        <PanicButton />
-      </div>
+      {size >= UP_NEXT_FROM && <UpNext />}
     </footer>
   )
 }

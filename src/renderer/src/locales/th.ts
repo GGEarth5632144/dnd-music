@@ -96,22 +96,47 @@ export const th = {
     capture: 'ใช้สิ่งที่เล่นอยู่ตอนนี้กับฉากนี้',
     deleteConfirm: 'ลบฉาก "{{name}}" ใช่ไหม เพลงและเสียงในคลังจะไม่ถูกลบ',
     tooltip: 'คลิกเพื่อสลับเพลงและเสียงรอบตัวทั้งชุด',
+    scrollLeft: 'เลื่อนไปทางซ้าย',
+    scrollRight: 'เลื่อนไปทางขวา',
     name: 'ชื่อฉาก',
     namePlaceholder: 'เช่น ซุ่มโจมตีในป่า',
+    image: 'รูปพื้นหลัง',
+    imageAdd: 'ใส่รูปพื้นหลัง',
+    imageChange: 'เปลี่ยนรูป',
+    imageHint: 'PNG, JPG หรือ WebP แอปจะย่อรูปและเก็บสำเนาไว้ในคลัง',
     icon: 'ไอคอน',
     musicLabel: 'เพลง',
-    music: { tab: 'เล่น playlist', keep: 'เพลงเดิมต่อ', stop: 'หยุดเพลง' },
+    keepMusic: 'เพลงเดิมเล่นต่อ',
+    keepMusicHint: 'เข้าฉากนี้แล้วเพลงที่เล่นอยู่ไม่เปลี่ยน เปลี่ยนแค่เสียงรอบตัว',
+    songsFirst: 'เล่นเพลงเหล่านี้ก่อน (ไม่ใส่ก็ได้)',
+    addSong: 'เพิ่มเพลง',
+    dragToReorder: 'ลากเพื่อสลับลำดับ',
+    pickerSearch: 'ค้นหาชื่อเพลงหรือ tag',
+    pickerEmpty: 'ไม่พบเพลง',
+    inPlaylist: 'อยู่ใน playlist',
+    thenLabel: 'จบแล้วต่อด้วย',
+    then: {
+      shuffle: 'สุ่มเพลงจาก playlist',
+      sequential: 'เรียงตาม playlist',
+      repeat: 'วนเพลงชุดนี้',
+      stop: 'หยุดเพลง'
+    },
     playlist: 'Playlist (tab)',
     pickPlaylist: 'เลือก tab',
     songCount: '{{count}} เพลง',
-    startWith: 'เริ่มที่เพลง',
-    startAuto: 'ตามโหมดของ tab ({{mode}})',
-    emptyPlaylistHint: 'tab นี้ยังไม่มีเพลง ฉากจะเล่นแค่เสียงรอบตัวจนกว่าจะเพิ่มเพลงเข้าไป',
+    repeatNeedsSongs: 'เพิ่มอย่างน้อย 1 เพลงเพื่อวนเล่น',
+    stopHint: 'เล่นเพลงที่เลือกจนจบแล้วเงียบ',
+    silenceHint: 'เข้าฉากนี้แล้วเพลงจะค่อยๆ เงียบลง',
+    emptyPlaylistHint: 'tab นี้ยังไม่มีเพลง ฉากจะเล่นแค่เพลงที่เลือกและเสียงรอบตัวจนกว่าจะเพิ่มเพลงเข้าไป',
     ambienceLabel: 'เสียงรอบตัว (ambience)',
-    ambienceCount: 'เลือกแล้ว {{count}}/{{max}}',
+    addAmbience: 'เพิ่ม ambience',
     keepAmbience: 'คงเสียงรอบตัวเดิม',
     keepAmbienceHint: 'เช่นฉากต่อสู้ที่เกิดขึ้นตรงที่ผู้เล่นอยู่ เสียงฝนหรือป่ายังดังต่อ',
-    noAmbience: 'ยังไม่มีไฟล์ ambience ในคลัง',
+    randomLabel: 'SFX สุ่ม',
+    randomHint: 'เล่น SFX ที่เลือกแบบสุ่มเป็นระยะ เช่น ฟ้าร้อง นกร้อง ประตูดังเอี๊ยด',
+    addRandom: 'เพิ่ม SFX',
+    noPads: 'ยังไม่มีปุ่ม SFX',
+    randomEvery: 'ทุก {{min}}-{{max}} วินาที',
     setVolumes: 'ปรับระดับเสียงเมื่อเข้าฉาก',
     setVolumesHint: 'เสียงเพลงและ ambience จะค่อยๆ เลื่อนไปที่ระดับนี้',
     hotkey: 'ปุ่มลัด',
@@ -121,6 +146,7 @@ export const th = {
       keepMusic: 'เพลงเดิม',
       stopMusic: 'ไม่มีเพลง',
       noSongs: '{{name}} (ยังไม่มีเพลง)',
+      repeat: 'วน',
       keepAmbience: 'คงเสียงรอบตัวเดิม',
       same: 'เดิม',
       silence: 'ไม่มี ambience'
@@ -176,6 +202,7 @@ export const th = {
     resultDuplicates: 'มีอยู่แล้ว {{count}} ไฟล์ (ใส่ tab ให้แทน)',
     resultFailed: 'ไม่สำเร็จ {{count}} ไฟล์',
     dropHere: 'วางไฟล์หรือโฟลเดอร์เพื่อเพิ่มเพลง',
+    dropInDialog: 'หรือลากไฟล์และโฟลเดอร์มาวางที่นี่',
     scanning: 'กำลังอ่านไฟล์ {{done}}/{{total}}',
     foundIn: 'พบ {{count}} ไฟล์ใน {{roots}}',
     reviewHint: 'แอปเดา tab ประเภท และ tag ให้แล้วจากชื่อโฟลเดอร์ ชื่อไฟล์ และข้อมูลในไฟล์ แก้ได้ทุกช่อง ติ๊กออกเพื่อไม่เอาเพลงนั้น',
@@ -199,6 +226,10 @@ export const th = {
     disclaimer: 'ใช้เฉพาะเพลงที่คุณมีสิทธิ์ใช้ เพลงจะถูกคัดลอกเข้าคลังของแอปบนเครื่องนี้เท่านั้น',
     formats: 'รองรับ mp3, ogg, wav, flac, m4a ไฟล์ละไม่เกิน 200 MB'
   },
+  layout: {
+    resize: 'ปรับขนาดแผง',
+    resizeHint: 'ลากเพื่อปรับขนาด ดับเบิลคลิกเพื่อคืนค่า'
+  },
   player: {
     nothing: 'ยังไม่มีเพลงเล่นอยู่',
     paused: 'พักอยู่',
@@ -211,7 +242,9 @@ export const th = {
     pin: 'ปักไว้บนสุด',
     unpin: 'เลิกปัก',
     mixer: 'มิกเซอร์',
-    notInVoiceWarning: 'bot ยังไม่อยู่ในห้อง เสียงจะเริ่มเมื่อเข้าห้อง'
+    notInVoiceWarning: 'bot ยังไม่อยู่ในห้อง เสียงจะเริ่มเมื่อเข้าห้อง',
+    upNext: 'เพลงถัดไป',
+    upNextEmpty: 'ไม่มีเพลงถัดไปในคิว'
   },
   setup: {
     title: 'ตั้งค่า bot ของคุณ',
@@ -313,12 +346,15 @@ export const th = {
       showMixer: 'ตัวปรับเสียงครบ 4 ช่องที่แถบล่าง',
       showMixerHint: 'ถ้าปิด จะเหลือแค่เสียงรวม ช่องอื่นปรับได้จากปุ่ม mixer',
       showScenes: 'แถบฉากด้านบน',
-      showScenesHint: 'การ์ดฉากที่สลับเพลงและ ambience ทั้งชุดในคลิกเดียว'
+      showScenesHint: 'การ์ดฉากที่สลับเพลงและ ambience ทั้งชุดในคลิกเดียว',
+      sizes: 'ขนาดแผง',
+      sizesHint: 'ลากขอบระหว่างแผงเพื่อปรับขนาด ดับเบิลคลิกที่ขอบเพื่อคืนค่า',
+      resetSizes: 'คืนค่าขนาด'
     },
     playback: {
       fadesTitle: 'การ fade',
       crossfadeHint: 'เพลงเก่าค่อยๆ เบาลงขณะเพลงใหม่ดังขึ้น แต่ละ tab ตั้งค่าเองได้',
-      stopFade: 'fade ตอนกดหยุด',
+      stopFade: 'fade ตอนกดหยุดหรือพัก',
       ambienceFade: 'fade ตอนเปิด / ปิด ambience',
       sfxTitle: 'Sound effects',
       polyphony: 'SFX ซ้อนกันได้สูงสุด',
@@ -360,6 +396,38 @@ export const th = {
     changeToken: 'เปลี่ยน token / bot',
     changeTokenHint: 'เลิกใช้ bot ตัวนี้แล้วตั้งค่าใหม่',
     changeTokenConfirm: 'เลิกใช้ bot ตัวนี้และกลับไปหน้าตั้งค่า bot?',
+    data: {
+      backupsTitle: 'Backup',
+      backupsHint: 'แอปสำรองเพลย์ลิสต์ ฉาก ปุ่ม SFX และการตั้งค่าให้เองทุกครั้งก่อนอัปเดต เก็บไว้ 5 ชุดล่าสุด (ไฟล์เพลงไม่ถูกแตะต้อง)',
+      backupNow: 'สำรองตอนนี้',
+      backupNowHint: 'เก็บสถานะปัจจุบันไว้ก่อนลองเปลี่ยนอะไรเยอะๆ',
+      backupButton: 'สำรอง',
+      noBackups: 'ยังไม่มี backup',
+      reasons: {
+        update: 'ก่อนอัปเดต (จาก {{version}})',
+        manual: 'สำรองเอง',
+        restore: 'ก่อนกู้คืน',
+        import: 'ก่อนนำเข้า'
+      },
+      olderVersion: 'ก่อน 2.1',
+      backupContents: '{{tracks}} เพลง · {{scenes}} ฉาก · เวอร์ชัน {{version}}',
+      restore: 'กู้คืน',
+      restoreConfirm: 'กู้คืนข้อมูลจาก {{date}}? เพลย์ลิสต์ ฉาก และการตั้งค่าตอนนี้จะถูกแทนที่ (แอปสำรองของตอนนี้ไว้ให้ก่อน) แล้วแอปจะเปิดใหม่',
+      transferTitle: 'ย้ายไปเครื่องอื่น',
+      transferHint: 'ไฟล์ .dndmusic เก็บเพลย์ลิสต์ ฉาก ปุ่ม SFX รูปฉาก และการตั้งค่าไว้ในไฟล์เดียว token ของ bot ไม่ถูกใส่ลงไป',
+      includeAudio: 'รวมไฟล์เพลงของคุณด้วย',
+      includeAudioHint: 'ไฟล์จะใหญ่ขึ้น ถ้าไม่รวม เครื่องปลายทางต้องมีไฟล์เพลงเดียวกันอยู่แล้ว',
+      exportLabel: 'ส่งออกการตั้งค่าทั้งหมด',
+      exportHint: 'บันทึกเป็นไฟล์ .dndmusic',
+      exportButton: 'ส่งออก',
+      exported: 'ส่งออกแล้ว: {{path}}',
+      importLabel: 'นำเข้าการตั้งค่า',
+      importHint: 'แทนที่ข้อมูลตอนนี้ด้วยไฟล์ .dndmusic (สำรองของเดิมไว้ให้ก่อน)',
+      importButton: 'นำเข้า',
+      importConfirm: 'นำเข้าแล้วเพลย์ลิสต์ ฉาก ปุ่ม SFX และการตั้งค่าตอนนี้จะถูกแทนที่ด้วยของในไฟล์ แอปจะสำรองของเดิมไว้ให้ก่อน แล้วเปิดใหม่',
+      working: { export: 'กำลังส่งออก...', import: 'กำลังนำเข้า...', restore: 'กำลังกู้คืน...' },
+      restarting: 'เสร็จแล้ว กำลังเปิดแอปใหม่...'
+    },
     storage: {
       libraryTitle: 'คลังเพลง',
       location: 'ตำแหน่ง',
@@ -492,7 +560,7 @@ export const th = {
       notBuiltin: 'คืนค่าได้เฉพาะ tab เริ่มต้น'
     },
     sfx: { notFound: 'ไม่พบ SFX นี้' },
-    scenes: { notFound: 'ไม่พบฉากนี้' },
+    scenes: { notFound: 'ไม่พบฉากนี้', imageInvalid: 'เปิดรูปนี้ไม่ได้ หรือรูปใหญ่เกินไป' },
     playback: { queueEmpty: 'ไม่มีเพลงถัดไป' },
     update: {
       inSession: 'ออกจากห้อง voice ก่อนติดตั้งอัปเดต',
@@ -501,6 +569,18 @@ export const th = {
     hotkeys: { conflict: 'ปุ่มลัดบางปุ่มถูกโปรแกรมอื่นใช้อยู่: {{keys}}' },
     app: { linkBlocked: 'เปิดลิงก์นี้ไม่ได้' },
     ffmpeg: { missing: 'ไม่พบตัวถอดรหัสเสียง (FFmpeg) ลองติดตั้งแอปใหม่', timeout: 'อ่านไฟล์นานเกินไป' },
-    import: { busy: 'กำลังนำเข้าอยู่ รอให้เสร็จก่อน' }
+    import: { busy: 'กำลังนำเข้าอยู่ รอให้เสร็จก่อน' },
+    data: {
+      salvaged: 'ไฟล์ข้อมูลเสียบางส่วน แอปกู้คืนได้เกือบทั้งหมด ข้าม {{count}} รายการที่อ่านไม่ได้ และเก็บไฟล์เดิมไว้ในโฟลเดอร์ข้อมูลแล้ว',
+      unreadable: 'อ่านไฟล์ข้อมูลไม่ได้ แอปเก็บไฟล์เดิมไว้แล้ว กู้คืนได้ที่ ตั้งค่า > พื้นที่เก็บข้อมูล > Backup',
+      importInvalid: 'ไฟล์นี้ไม่ใช่ไฟล์ตั้งค่าของ DND Music หรือไฟล์เสียหาย',
+      importFailed: 'นำเข้าไม่สำเร็จ ข้อมูลเดิมยังอยู่ครบ'
+    },
+    backups: {
+      madeOnUpdate: 'อัปเดตแล้ว สำรองข้อมูลของเวอร์ชัน {{version}} ไว้ให้แล้ว กู้คืนได้ที่ ตั้งค่า > พื้นที่เก็บข้อมูล',
+      madeOnUpdateOlder: 'อัปเดตแล้ว สำรองข้อมูลของเวอร์ชันก่อนหน้าไว้ให้แล้ว กู้คืนได้ที่ ตั้งค่า > พื้นที่เก็บข้อมูล',
+      notFound: 'ไม่พบ backup นี้',
+      nothing: 'ยังไม่มีข้อมูลให้สำรอง'
+    }
   }
 }

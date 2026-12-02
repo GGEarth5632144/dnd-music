@@ -3,16 +3,27 @@ import { cn } from 'cn'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowsClockwiseIcon, MusicNotesIcon, PencilSimpleIcon, PlayIcon, PlusIcon, TrashIcon, WavesIcon } from '@phosphor-icons/react'
+import {
+  ArrowsClockwiseIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  ImageIcon,
+  MusicNotesIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  PlusIcon,
+  TrashIcon,
+  WavesIcon
+} from '@phosphor-icons/react'
 import type { Scene } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@renderer/components/ui/context-menu'
-import { ScrollArea, ScrollBar } from '@renderer/components/ui/scroll-area'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { call } from '../lib/api'
 import { text } from '../lib/format'
 import { tabIcon } from '../lib/icons'
-import { captureMusic, sceneSummary } from '../lib/scenes'
+import { captureMusic, sceneImageUrl, sceneSummary } from '../lib/scenes'
+import { edgeFadeMask, useHorizontalScroll } from '../lib/horizontal-scroll'
 import { attempt, succeeded, useStore } from '../lib/store'
 import { ContextActions, Equalizer, IconButton, Shortcut, type MenuAction } from './common'
 
@@ -32,6 +43,7 @@ function SceneCard({ scene, compact }: { scene: Scene; compact?: boolean }) {
   const name = text(scene.name, lang)
   const summary = sceneSummary(scene, library, lang, t)
   const edit = (): void => openDialog({ type: 'scene', sceneId: scene.id })
+  const image = sceneImageUrl(scene)
 
   const actions: MenuAction[] = [
     { label: t('scenes.play'), icon: PlayIcon, onSelect: () => playScene(scene.id) },
@@ -40,7 +52,12 @@ function SceneCard({ scene, compact }: { scene: Scene; compact?: boolean }) {
       label: t('scenes.capture'),
       icon: ArrowsClockwiseIcon,
       onSelect: () =>
-        void attempt(call('scenes.update', { id: scene.id, ...captureMusic(playback), startTrackId: null, keepAmbience: false, ambienceIds: playback.ambience }))
+        void attempt(call('scenes.update', { id: scene.id, ...captureMusic(playback, library), keepAmbience: false, ambienceIds: playback.ambience }))
+    },
+    {
+      label: scene.image ? t('scenes.imageChange') : t('scenes.imageAdd'),
+      icon: ImageIcon,
+      onSelect: () => void attempt(call('scenes.pickImage', { id: scene.id }))
     },
     {
       label: t('common.delete'),
@@ -72,27 +89,48 @@ function SceneCard({ scene, compact }: { scene: Scene; compact?: boolean }) {
                 data-testid={`scene-${scene.id.replace(/\W/g, '-')}`}
                 onClick={() => playScene(scene.id)}
                 className={cn(
-                  'h-auto justify-start gap-3 rounded-2xl bg-card text-left ring-1 ring-foreground/5 hover:bg-accent active:scale-[0.98]',
+                  'relative h-auto justify-start gap-3 overflow-hidden rounded-2xl bg-card text-left ring-1 ring-foreground/5 hover:bg-secondary active:scale-[0.98]',
                   compact ? 'w-40 px-2.5 py-2' : 'w-52 px-3 py-2.5',
-                  active && 'bg-primary/12 ring-2 ring-primary hover:bg-primary/15 dark:bg-primary/20',
+                  image && 'text-white hover:bg-card hover:text-white',
+                  active && 'ring-2 ring-primary',
+                  active && !image && 'bg-primary/15 hover:bg-primary/20',
                   isDragging && 'opacity-80 shadow-lg'
                 )}
               >
+                {image && (
+                  <>
+                    <img src={image} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover" />
+                    {/* Darker on the text side so the name stays readable on any picture. */}
+                    <span
+                      className={cn(
+                        'pointer-events-none absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/25 transition-colors',
+                        active && 'from-black/75 via-black/45 to-primary/30'
+                      )}
+                    />
+                  </>
+                )}
                 <span
                   className={cn(
-                    'flex shrink-0 items-center justify-center rounded-xl bg-secondary text-muted-foreground',
+                    'relative flex shrink-0 items-center justify-center rounded-xl',
                     compact ? 'size-8' : 'size-9',
+                    image ? 'bg-white/15 text-white backdrop-blur-sm' : 'bg-secondary text-muted-foreground',
                     active && 'bg-primary text-primary-foreground'
                   )}
                 >
                   <SceneIcon weight={active ? 'fill' : undefined} className="size-5" />
                 </span>
-                <span className="min-w-0 flex-1">
+                <span className="relative min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 pr-4">
                     <span className="truncate text-[0.8125rem] font-medium">{name}</span>
                     {active && <Equalizer paused={playback.paused} className="shrink-0" />}
                   </span>
-                  <span className={cn('flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground', active && 'text-foreground/70')}>
+                  <span
+                    className={cn(
+                      'flex items-center gap-1.5 text-[0.6875rem]',
+                      image ? 'text-white/75' : 'text-muted-foreground',
+                      active && !image && 'text-foreground/70'
+                    )}
+                  >
                     <span className="truncate">{summary.music}</span>
                     {summary.ambienceBadge && (
                       <span className="flex shrink-0 items-center gap-0.5">
@@ -121,7 +159,10 @@ function SceneCard({ scene, compact }: { scene: Scene; compact?: boolean }) {
             icon={PencilSimpleIcon}
             size="icon-xs"
             label={t('scenes.edit')}
-            className="absolute top-1.5 right-1.5 opacity-0 group-hover/scene:opacity-100 focus-visible:opacity-100"
+            className={cn(
+              'absolute top-1.5 right-1.5 opacity-0 group-hover/scene:opacity-100 focus-visible:opacity-100',
+              image && 'text-white hover:bg-white/20 hover:text-white'
+            )}
             onClick={edit}
           />
         </div>
@@ -135,13 +176,14 @@ function SceneCard({ scene, compact }: { scene: Scene; compact?: boolean }) {
 
 /**
  * Row of scene cards above the tabs. One click switches the whole mood (playlist, ambience, levels);
- * drag to reorder, right-click for more. The last card saves what is playing now as a new scene.
+ * drag to reorder, right-click for more. The wheel scrolls the row; arrows appear when there is more to see.
  */
 export function SceneBar({ compact }: { compact?: boolean }) {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
   const openDialog = useStore((s) => s.openDialog)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  const scroll = useHorizontalScroll<HTMLDivElement>()
   const scenes = library.scenes
   const ids = scenes.map((s) => s.id)
   const newScene = (): void => openDialog({ type: 'scene', sceneId: null })
@@ -155,10 +197,24 @@ export function SceneBar({ compact }: { compact?: boolean }) {
     void succeeded(call('scenes.reorder', { ids: order }))
   }
 
+  const mask = edgeFadeMask(scroll.canLeft, scroll.canRight)
+
   return (
-    <div className={cn('flex shrink-0 items-center gap-1', compact ? '' : 'px-3 pb-2')}>
-      <ScrollArea className="min-w-0 flex-1">
-        <div className="flex w-max items-stretch gap-2 py-1">
+    <div className={cn('flex shrink-0 items-center gap-1', compact ? '' : 'px-3 pb-2')} data-testid="scene-bar">
+      <IconButton
+        icon={CaretLeftIcon}
+        size="icon-sm"
+        label={t('scenes.scrollLeft')}
+        disabled={!scroll.canLeft}
+        className={cn(!scroll.canLeft && !scroll.canRight && 'hidden')}
+        onClick={() => scroll.scrollBy(-1)}
+      />
+      <div
+        ref={scroll.ref}
+        className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={mask ? { maskImage: mask } : undefined}
+      >
+        <div className="flex w-max items-stretch gap-2 px-0.5 py-1">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
               {scenes.map((scene) => (
@@ -184,8 +240,15 @@ export function SceneBar({ compact }: { compact?: boolean }) {
             </Button>
           )}
         </div>
-        <ScrollBar orientation="horizontal" className="h-1.5" />
-      </ScrollArea>
+      </div>
+      <IconButton
+        icon={CaretRightIcon}
+        size="icon-sm"
+        label={t('scenes.scrollRight')}
+        disabled={!scroll.canRight}
+        className={cn(!scroll.canLeft && !scroll.canRight && 'hidden')}
+        onClick={() => scroll.scrollBy(1)}
+      />
       {scenes.length > 0 && (
         // Outside the scrolling row so it stays in reach however many scenes there are.
         <IconButton data-testid="scene-new" icon={PlusIcon} size="icon-sm" label={`${t('scenes.new')} (${t('scenes.newHint')})`} onClick={newScene} />

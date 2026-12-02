@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from 'cn'
-import { CheckCircleIcon, FileAudioIcon, FolderOpenIcon, MagnifyingGlassIcon, WarningIcon, XCircleIcon, XIcon } from '@phosphor-icons/react'
+import {
+  CheckCircleIcon,
+  FileAudioIcon,
+  FolderOpenIcon,
+  MagnifyingGlassIcon,
+  UploadSimpleIcon,
+  WarningIcon,
+  XCircleIcon,
+  XIcon
+} from '@phosphor-icons/react'
 import { TRACK_KINDS, type ImportResult, type ScanItem, type TabTarget, type TrackKind } from '@shared/types'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
@@ -106,25 +115,33 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
   const [extraTabNames, setExtraTabNames] = useState<string[]>([])
   const [result, setResult] = useState<ImportResult | null>(null)
 
-  const scan = async (paths: string[]): Promise<void> => {
+  /** Scans files and folders; `append` adds them to the list already under review instead of replacing it. */
+  const scan = async (paths: string[], append = false): Promise<void> => {
     setStage('scanning')
     useStore.getState().setImportProgress(null)
     const res = await attempt(call('library.scan', { paths, fallbackTabId: dialog.tabId }))
     if (!res) {
-      setStage('pick')
+      setStage(append ? 'review' : 'pick')
       return
     }
-    setRoots(res.roots)
-    setRows(
-      res.items.map((item) => ({
-        item,
-        include: !item.errorCode && !item.duplicateOf,
-        title: item.suggestion.title,
-        kind: item.suggestion.kind,
-        tab: item.suggestion.tab,
-        tags: item.suggestion.tags
-      }))
-    )
+    const fresh = res.items.map((item) => ({
+      item,
+      include: !item.errorCode && !item.duplicateOf,
+      title: item.suggestion.title,
+      kind: item.suggestion.kind,
+      tab: item.suggestion.tab,
+      tags: item.suggestion.tags
+    }))
+    if (append) {
+      setRoots((prev) => [...new Set([...prev, ...res.roots])])
+      setRows((prev) => {
+        const known = new Set(prev.map((r) => r.item.path))
+        return [...prev, ...fresh.filter((r) => !known.has(r.item.path))]
+      })
+    } else {
+      setRoots(res.roots)
+      setRows(fresh)
+    }
     setStage('review')
   }
 
@@ -132,6 +149,16 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
     if (dialog.paths.length > 0) void scan(dialog.paths)
     // Scan once, for the paths the dialog was opened with.
   }, [])
+
+  // Files dropped on the window while this dialog is open arrive as new paths on the same dialog.
+  const handledPaths = useRef(dialog.paths)
+  useEffect(() => {
+    if (dialog.paths === handledPaths.current) return
+    handledPaths.current = dialog.paths
+    if (dialog.paths.length === 0 || stage === 'scanning' || stage === 'importing') return
+    void scan(dialog.paths, stage === 'review')
+    // Only a new drop should start a scan, not a stage change.
+  }, [dialog.paths])
 
   const pick = async (mode: 'files' | 'folder'): Promise<void> => {
     const picked = await attempt(call('library.pickPaths', { mode }))
@@ -262,6 +289,13 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
               {t('import.chooseFiles')}
             </Button>
           </div>
+          <div
+            data-testid="import-drop-zone"
+            className="flex flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-foreground/15 px-4 py-6 text-center text-sm text-muted-foreground"
+          >
+            <UploadSimpleIcon className="size-6" />
+            {t('import.dropInDialog')}
+          </div>
           <div className="space-y-1.5 text-xs leading-relaxed text-muted-foreground">
             <p className="text-sm">{t('import.reviewHint')}</p>
             <p>{t('import.formats')}</p>
@@ -285,7 +319,7 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
 
       {stage === 'review' && (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-muted/50 p-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2 ring-1 ring-foreground/10">
             <InputGroup className="h-8 w-56">
               <InputGroupAddon>
                 <MagnifyingGlassIcon />

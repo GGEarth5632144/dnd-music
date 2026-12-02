@@ -7,14 +7,18 @@ import {
   LANGUAGES,
   LayoutSchema,
   MAX_AMBIENCE_LAYERS,
+  MAX_RANDOM_SFX,
+  MAX_SCENE_SONGS,
   PlaybackSettingsSchema,
   PLAYBACK_MODES,
   QUICK_SLOTS,
-  SCENE_MUSIC,
+  SCENE_MUSIC_MODES,
+  SCENE_THEN,
   SceneVolumesSchema,
   SFX_CATEGORIES,
   TRACK_KINDS,
   type AppState,
+  type BackupInfo,
   type BotInfo,
   type ImportResult,
   type LibraryLocation,
@@ -34,11 +38,19 @@ const name = z.string().trim().min(1).max(60)
 
 const sceneFields = {
   icon: z.string().max(30).optional(),
-  music: z.enum(SCENE_MUSIC).optional(),
+  musicMode: z.enum(SCENE_MUSIC_MODES).optional(),
+  queue: z.array(id).max(MAX_SCENE_SONGS).optional(),
+  then: z.enum(SCENE_THEN).optional(),
   tabId: id.nullable().optional(),
-  startTrackId: id.nullable().optional(),
   keepAmbience: z.boolean().optional(),
   ambienceIds: z.array(id).max(MAX_AMBIENCE_LAYERS).optional(),
+  randomSfx: z
+    .object({
+      padIds: z.array(id).max(MAX_RANDOM_SFX),
+      minSec: z.number().int().min(5).max(600),
+      maxSec: z.number().int().min(5).max(600)
+    })
+    .optional(),
   volumes: SceneVolumesSchema.nullable().optional(),
   hotkey: AcceleratorSchema.optional()
 }
@@ -144,6 +156,8 @@ export const ipcSchemas = {
   'scenes.update': z.object({ id, name: name.optional(), ...sceneFields }),
   'scenes.delete': z.object({ id }),
   'scenes.reorder': z.object({ ids: z.array(id) }),
+  'scenes.pickImage': z.object({ id }),
+  'scenes.clearImage': z.object({ id }),
 
   'playback.playTrack': z.object({ trackId: id, tabId: id.nullable() }),
   'playback.playTab': z.object({ tabId: id }),
@@ -175,7 +189,13 @@ export const ipcSchemas = {
   'library.location': z.undefined(),
   'library.pickNewLocation': z.undefined(),
   'library.moveTo': z.object({ path: z.string().min(3).max(500) }),
-  'library.resetLocation': z.undefined()
+  'library.resetLocation': z.undefined(),
+
+  'backups.list': z.undefined(),
+  'backups.create': z.undefined(),
+  'backups.restore': z.object({ id: z.string().regex(/^[\w-]{1,120}$/) }),
+  'data.export': z.object({ includeAudio: z.boolean() }),
+  'data.import': z.undefined()
 } as const
 
 export type IpcChannel = keyof typeof ipcSchemas
@@ -224,6 +244,9 @@ export interface IpcOutputs {
   'scenes.update': Scene
   'scenes.delete': void
   'scenes.reorder': void
+  /** null when the DM cancelled the file picker. */
+  'scenes.pickImage': Scene | null
+  'scenes.clearImage': Scene
   'playback.playTrack': void
   'playback.playTab': void
   'playback.playScene': void
@@ -243,6 +266,14 @@ export interface IpcOutputs {
   /** Resolves when the copy is verified; the app then restarts on its own. */
   'library.moveTo': void
   'library.resetLocation': void
+  'backups.list': BackupInfo[]
+  'backups.create': BackupInfo
+  /** Resolves once the files are back; the app then restarts on its own. */
+  'backups.restore': void
+  /** Path of the written file, or null when cancelled. */
+  'data.export': string | null
+  /** false when cancelled; otherwise the app restarts with the imported data. */
+  'data.import': boolean
 }
 
 export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; params?: Record<string, string | number> } }
@@ -257,5 +288,6 @@ export interface IpcEvents {
   /** Ask the UI to open the import review for these paths (tray menu "Add a music folder"). */
   'import.open': { paths: string[] }
   'library.moveProgress': LibraryMoveProgress
+  'transfer.progress': import('./types').TransferProgress
 }
 export type IpcEventName = keyof IpcEvents

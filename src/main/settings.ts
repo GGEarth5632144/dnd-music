@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { SettingsSchema, type Language, type Settings } from '@shared/types'
-import { JsonFile } from './json-file'
+import { JsonFile, type LoadIssue } from './json-file'
+import { salvageSettings } from './migrate'
 import type { AppPaths } from './paths'
 
 export type SettingsPatch = Partial<Omit<Settings, 'schemaVersion'>>
@@ -8,11 +9,27 @@ export type SettingsPatch = Partial<Omit<Settings, 'schemaVersion'>>
 export class SettingsService extends EventEmitter<{ changed: [keys: (keyof Settings)[]] }> {
   private data: Settings
   private readonly file: JsonFile<typeof SettingsSchema>
+  private frozen = false
+  readonly loadIssue: LoadIssue | null
 
-  constructor(paths: AppPaths) {
+  constructor(paths: Pick<AppPaths, 'settingsFile'>) {
     super()
-    this.file = new JsonFile(paths.settingsFile, SettingsSchema, () => SettingsSchema.parse({ schemaVersion: 1 }))
+    this.file = new JsonFile(paths.settingsFile, SettingsSchema, () => SettingsSchema.parse({ schemaVersion: 1 }), {
+      salvage: salvageSettings
+    })
     this.data = this.file.load()
+    this.loadIssue = this.file.issue
+  }
+
+  /** Writes now and stops all further writes (before a restore or import replaces the file on disk). */
+  freeze(): void {
+    if (this.frozen) return
+    this.file.save(this.data)
+    this.frozen = true
+  }
+
+  unfreeze(): void {
+    this.frozen = false
   }
 
   get(): Settings {
@@ -31,13 +48,13 @@ export class SettingsService extends EventEmitter<{ changed: [keys: (keyof Setti
     )
     this.data = next
     if (keys.length > 0) {
-      this.file.scheduleSave(() => this.data)
+      if (!this.frozen) this.file.scheduleSave(() => this.data)
       this.emit('changed', keys)
     }
     return this.data
   }
 
   flush(): void {
-    this.file.flush()
+    if (!this.frozen) this.file.flush()
   }
 }

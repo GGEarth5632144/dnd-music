@@ -1,27 +1,31 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  LIBRARY_SCHEMA_VERSION,
   LibrarySchema,
   MAX_AMBIENCE_LAYERS,
   type Library,
   type LibraryView,
   type PackCredit,
   type PlaybackMode,
+  type RandomSfx,
   type Scene,
-  type SceneMusic,
+  type SceneMusicMode,
+  type SceneThen,
   type SfxCategory,
   type SfxPad,
   type Tab,
   type Track
 } from '@shared/types'
 import { AppError } from '../errors'
-import { JsonFile } from '../json-file'
+import { JsonFile, type LoadIssue } from '../json-file'
 import { logger } from '../logger'
+import { migrateLibrary, salvageLibrary } from '../migrate'
 import type { AppPaths } from '../paths'
 import { applyManifest, loadManifest, resetTabFromManifest, type Manifest } from './manifest'
-import { sanitizeScene, seedStarterScenes } from './scenes'
+import { emptyScene, sanitizeScene, seedStarterScenes } from './scenes'
 
 /**
  * Deletes a file, retrying for a few seconds because Windows refuses to delete a file
@@ -53,14 +57,19 @@ export interface TabPatch {
 export interface ScenePatch {
   name?: string
   icon?: string
-  music?: SceneMusic
+  musicMode?: SceneMusicMode
+  queue?: string[]
+  then?: SceneThen
   tabId?: string | null
-  startTrackId?: string | null
   keepAmbience?: boolean
   ambienceIds?: string[]
+  randomSfx?: RandomSfx
   volumes?: { music: number; ambience: number } | null
   hotkey?: string
 }
+
+/** Folder (inside the library) holding the scenes' background pictures. */
+export const SCENE_IMAGES_DIR = 'scene-images'
 
 /** In-memory library (tracks, tabs, SFX pads) persisted to library.json. Emits 'changed' after every mutation. */
 export class LibraryService extends EventEmitter<{ changed: [] }> {
@@ -68,22 +77,31 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
   private readonly file: JsonFile<typeof LibrarySchema>
   private readonly manifest: Manifest | null
   private frozen = false
+  readonly loadIssue: LoadIssue | null
 
   constructor(private readonly paths: AppPaths) {
     super()
     mkdirSync(paths.filesDir, { recursive: true })
-    this.file = new JsonFile(paths.libraryFile, LibrarySchema, () => ({
-      schemaVersion: 1 as const,
-      packVersion: 0,
-      tracks: [],
-      tabs: [],
-      sfxPads: [],
-      scenes: [],
-      scenesSeeded: false
-    }))
+    this.file = new JsonFile(
+      paths.libraryFile,
+      LibrarySchema,
+      () => ({
+        schemaVersion: LIBRARY_SCHEMA_VERSION,
+        packVersion: 0,
+        tracks: [],
+        tabs: [],
+        sfxPads: [],
+        scenes: [],
+        scenesSeeded: false
+      }),
+      { migrate: migrateLibrary, salvage: salvageLibrary }
+    )
     this.data = this.file.load()
+    this.loadIssue = this.file.issue
     this.manifest = loadManifest(paths.defaultLibrary)
     let dirty = false
+    // A migrated or salvaged file is written back in the current format right away (the original was copied).
+    if (this.loadIssue) dirty = true
     if (this.manifest && applyManifest(this.data, this.manifest)) {
       logger.info(`Default pack applied (version ${this.manifest.version})`)
       dirty = true
@@ -95,6 +113,11 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
 
   view(): LibraryView {
     return { tracks: this.data.tracks, tabs: this.data.tabs, sfxPads: this.data.sfxPads, scenes: this.data.scenes }
+  }
+
+  /** A deep copy of everything in library.json (for export and import). */
+  snapshotData(): Library {
+    return structuredClone(this.data)
   }
 
   credits(): PackCredit[] {
@@ -204,6 +227,7 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
     }
     this.data.tracks = this.data.tracks.filter((t) => t.id !== id)
     this.data.sfxPads = this.data.sfxPads.filter((p) => p.trackId !== id)
+    // sanitizeScenes below also drops random effects whose pad went with the track.
     for (const tab of this.data.tabs) {
       tab.trackIds = tab.trackIds.filter((t) => t !== id)
       tab.ambienceIds = tab.ambienceIds.filter((t) => t !== id)
@@ -377,6 +401,7 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
       pad.slot = null
     } else {
       this.data.sfxPads = this.data.sfxPads.filter((p) => p.id !== id)
+      this.sanitizeScenes()
     }
     this.changed()
   }
@@ -384,19 +409,7 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
   // ---------- scenes ----------
 
   createScene(name: string, patch: ScenePatch): Scene {
-    const scene: Scene = {
-      id: randomUUID(),
-      name,
-      icon: 'map',
-      music: 'tab',
-      tabId: null,
-      startTrackId: null,
-      keepAmbience: false,
-      ambienceIds: [],
-      volumes: null,
-      hotkey: '',
-      createdAt: Date.now()
-    }
+    const scene = emptyScene(randomUUID(), name, Date.now())
     this.data.scenes.push(scene)
     return this.updateScene(scene.id, patch)
   }
@@ -419,9 +432,37 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
   }
 
   deleteScene(id: string): void {
-    this.getScene(id)
+    const scene = this.getScene(id)
     this.data.scenes = this.data.scenes.filter((s) => s.id !== id)
+    this.deleteSceneImage(scene.image)
     this.changed()
+  }
+
+  sceneImagesDir(): string {
+    return join(this.paths.libraryRoot, SCENE_IMAGES_DIR)
+  }
+
+  /** Full path of a scene's picture, or null when it has none (or the file is gone). */
+  sceneImagePath(scene: Scene): string | null {
+    if (!scene.image || !/^[\w.-]+$/.test(scene.image)) return null
+    const path = join(this.sceneImagesDir(), scene.image)
+    return existsSync(path) ? path : null
+  }
+
+  /** Points the scene at a picture already written into the scene-images folder (null removes it). */
+  setSceneImage(id: string, fileName: string | null): Scene {
+    const scene = this.getScene(id)
+    const old = scene.image
+    scene.image = fileName
+    if (old && old !== fileName) this.deleteSceneImage(old)
+    this.changed()
+    return scene
+  }
+
+  private deleteSceneImage(fileName: string | null): void {
+    if (!fileName || !/^[\w.-]+$/.test(fileName)) return
+    if (this.data.scenes.some((s) => s.image === fileName)) return
+    deleteFileWithRetry(join(this.sceneImagesDir(), fileName))
   }
 
   reorderScenes(ids: string[]): void {

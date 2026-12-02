@@ -76,8 +76,8 @@ describe('starter scenes', () => {
       if (scene.tabId) expect(view.tabs.some((t) => t.id === scene.tabId)).toBe(true)
       for (const id of scene.ambienceIds) expect(view.tracks.find((t) => t.id === id)?.kind).toBe('ambience')
     }
-    expect(scenes.find((s) => s.id === 'builtin.scene.combat')).toMatchObject({ keepAmbience: true, music: 'tab' })
-    expect(scenes.find((s) => s.id === 'builtin.scene.storm')).toMatchObject({ music: 'keep', ambienceIds: ['builtin.amb.rain', 'builtin.amb.wind'] })
+    expect(scenes.find((s) => s.id === 'builtin.scene.combat')).toMatchObject({ keepAmbience: true, musicMode: 'set', then: 'shuffle' })
+    expect(scenes.find((s) => s.id === 'builtin.scene.storm')).toMatchObject({ musicMode: 'keep', ambienceIds: ['builtin.amb.rain', 'builtin.amb.wind'] })
 
     for (const scene of scenes) first.deleteScene(scene.id)
     first.flush()
@@ -105,23 +105,36 @@ describe('scene editing', () => {
   afterEach(() => library.flush())
 
   it('drops references the scene cannot use', () => {
-    const gone = library.createScene('Lost', { tabId: 'nope', startTrackId: 'm1' })
-    expect(gone).toMatchObject({ tabId: null, music: 'keep', startTrackId: null })
+    const gone = library.createScene('Lost', { tabId: 'nope', then: 'shuffle' })
+    expect(gone).toMatchObject({ tabId: null, musicMode: 'keep' })
 
-    const scene = library.createScene('Fight', { tabId: battle, startTrackId: 'a1', ambienceIds: ['m1', 'a1', 'a1', 'a2', 'a3', 'a4'] })
-    expect(scene.startTrackId).toBeNull()
+    const scene = library.createScene('Fight', { tabId: battle, queue: ['a1', 'm2', 'ghost'], ambienceIds: ['m1', 'a1', 'a1', 'a2', 'a3', 'a4'] })
+    expect(scene.queue).toEqual(['m2'])
     expect(scene.ambienceIds).toEqual(['a1', 'a2', 'a3'])
-    expect(library.updateScene(scene.id, { startTrackId: 'm2' }).startTrackId).toBe('m2')
   })
 
-  it('follows deleted tracks and tabs', () => {
-    const scene = library.createScene('Fight', { tabId: battle, startTrackId: 'm2', ambienceIds: ['a1', 'a2'] })
+  it('follows deleted tracks, tabs and effect pads', () => {
+    const pad = library.createPad('m1', 'Boom', 'combat')
+    library.addTrack(track('s1', 'sfx'))
+    const scene = library.createScene('Fight', {
+      tabId: battle,
+      queue: ['m2', 'm1'],
+      ambienceIds: ['a1', 'a2'],
+      randomSfx: { padIds: [pad.id], minSec: 60, maxSec: 10 }
+    })
+    // The range is put the right way round.
+    expect(scene.randomSfx).toMatchObject({ minSec: 10, maxSec: 60 })
     library.deleteTrack('a1')
     library.deleteTrack('m2')
-    expect(library.getScene(scene.id)).toMatchObject({ ambienceIds: ['a2'], startTrackId: null, music: 'tab' })
+    expect(library.getScene(scene.id)).toMatchObject({ ambienceIds: ['a2'], queue: ['m1'], musicMode: 'set' })
+    library.deletePad(pad.id)
+    expect(library.getScene(scene.id).randomSfx.padIds).toEqual([])
     library.deleteTab(battle)
-    // Without its playlist the scene still switches ambience instead of cutting the music.
-    expect(library.getScene(scene.id)).toMatchObject({ tabId: null, music: 'keep', ambienceIds: ['a2'] })
+    // The scene's own song still plays without its playlist.
+    expect(library.getScene(scene.id)).toMatchObject({ tabId: null, musicMode: 'set', queue: ['m1'] })
+    library.deleteTrack('m1')
+    // With nothing left to play it switches ambience instead of cutting the music.
+    expect(library.getScene(scene.id)).toMatchObject({ musicMode: 'keep', queue: [] })
   })
 
   it('gives each hotkey to one scene only', () => {
@@ -196,19 +209,86 @@ describe('playing a scene', () => {
     expect(musicLayers()).toBe(1)
   })
 
-  it('starts with the chosen track', () => {
-    playback.playScene(library.createScene('Duel', { tabId: battle, startTrackId: 'm2' }).id)
-    expect(playback.snapshot().music?.trackId).toBe('m2')
+  it('plays its own songs first, then the rest of the playlist', () => {
+    playback.playScene(library.createScene('Duel', { queue: ['m3', 'm2'], then: 'sequential', tabId: battle }).id)
+    const state = playback.snapshot()
+    expect(state.music?.trackId).toBe('m3')
+    expect(state.upNext).toEqual(['m2', 'm1'])
+    expect(state.activeTabId).toBe(battle)
+  })
+
+  it('repeats its songs, or ends in silence', () => {
+    playback.playScene(library.createScene('Loop', { queue: ['m1', 'm3'], then: 'repeat' }).id)
+    // Up next never lists the song that is playing now.
+    expect(playback.snapshot()).toMatchObject({ activeTabId: null, upNext: ['m3'] })
+    playback.playScene(library.createScene('Once', { queue: ['m1', 'm3'], then: 'stop' }).id)
+    expect(playback.snapshot().upNext).toEqual(['m3'])
+    playback.next()
+    expect(playback.snapshot().music?.trackId).toBe('m3')
+    // Next at the end of a queue that does not loop ends the music.
+    playback.next()
+    expect(playback.snapshot().music).toBeNull()
+  })
+
+  it('pauses music and ambience with a fade, keeps effects playable, and resumes from the same spot', () => {
+    library.addTrack(track('s1', 'sfx'))
+    const pad = library.createPad('s1', 'Door', 'other')
+    playback.playTab(town)
+    playback.toggleAmbience('a1')
+    for (let i = 0; i < 5; i++) playback.core.mixFrame()
+    playback.pause()
+    for (let i = 0; i < 400; i++) playback.core.mixFrame()
+    const held = [...playback.core.allLayers()]
+    expect(held.every((l) => l.frozen)).toBe(true)
+    const position = held.map((l) => l.framesPlayed)
+    expect(playback.core.audibleCount).toBe(0)
+
+    playback.triggerSfx(pad.id)
+    expect(playback.snapshot().paused).toBe(true)
+    expect(playback.core.audibleCount).toBe(1)
+    playback.core.mixFrame()
+    expect(held.map((l) => l.framesPlayed)).toEqual(position)
+
+    playback.resume()
+    playback.core.mixFrame()
+    expect(playback.snapshot()).toMatchObject({ paused: false, activeTabId: town, ambience: ['a1'] })
+    expect(held.map((l) => l.framesPlayed)).toEqual(position.map((n) => n + 1))
+  })
+
+  it('ends a pause when something new is played', () => {
+    playback.playTab(town)
+    playback.pause()
+    playback.toggleAmbience('a2')
+    expect(playback.snapshot().paused).toBe(false)
   })
 
   it('can keep or stop the music and only change the weather', () => {
     playback.playTab(town)
-    playback.playScene(library.createScene('Rain', { music: 'keep', ambienceIds: ['a1'] }).id)
+    playback.playScene(library.createScene('Rain', { musicMode: 'keep', ambienceIds: ['a1'] }).id)
     expect(playback.snapshot()).toMatchObject({ activeTabId: town, ambience: ['a1'] })
     expect(playback.snapshot().music?.trackId).toBe('m3')
 
-    playback.playScene(library.createScene('Silence', { music: 'stop', ambienceIds: ['a2'] }).id)
+    playback.playScene(library.createScene('Silence', { then: 'stop', ambienceIds: ['a2'] }).id)
     expect(playback.snapshot()).toMatchObject({ activeTabId: null, music: null, ambience: ['a2'] })
+  })
+
+  it('plays its random effects now and then, and stops them when the scene changes', () => {
+    vi.useFakeTimers()
+    try {
+      library.addTrack(track('s1', 'sfx'))
+      const pad = library.createPad('s1', 'Thunder', 'nature')
+      const storm = library.createScene('Storm', { musicMode: 'keep', randomSfx: { padIds: [pad.id], minSec: 10, maxSec: 10 } })
+      playback.playScene(storm.id)
+      expect(playback.snapshot().sfx).toEqual([])
+      vi.advanceTimersByTime(10_000)
+      expect(playback.snapshot().sfx).toEqual([pad.id])
+      playback.playTab(town)
+      const before = playback.core.allLayers().filter((l) => l.bus === 'sfx').length
+      vi.advanceTimersByTime(30_000)
+      expect(playback.core.allLayers().filter((l) => l.bus === 'sfx').length).toBe(before)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('sets the scene balance and resumes after a pause', () => {

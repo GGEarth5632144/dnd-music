@@ -162,6 +162,7 @@ export function AppearanceSection() {
   )
 }
 
+const LAYOUT_DEFAULTS = LayoutSchema.parse({})
 const PANEL_ICONS = { right: ArrowLineRightIcon, left: ArrowLineLeftIcon, bottom: ArrowLineDownIcon, hidden: EyeSlashIcon }
 
 export function LayoutSection() {
@@ -189,6 +190,16 @@ export function LayoutSection() {
           format={(v) => String(v)}
           onChange={(sfxColumns) => set({ sfxColumns })}
         />
+        <Row label={t('settings.layout.sizes')} hint={t('settings.layout.sizesHint')}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={l.sfxSize === LAYOUT_DEFAULTS.sfxSize && l.playerSize === LAYOUT_DEFAULTS.playerSize}
+            onClick={() => set({ sfxSize: LAYOUT_DEFAULTS.sfxSize, playerSize: LAYOUT_DEFAULTS.playerSize })}
+          >
+            {t('settings.layout.resetSizes')}
+          </Button>
+        </Row>
       </Group>
       <Group title={t('settings.layout.showTitle')}>
         <SwitchRow

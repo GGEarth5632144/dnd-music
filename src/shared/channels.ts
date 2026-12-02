@@ -44,6 +44,8 @@ export const INVOKE_CHANNELS = [
   'scenes.update',
   'scenes.delete',
   'scenes.reorder',
+  'scenes.pickImage',
+  'scenes.clearImage',
   'playback.playTrack',
   'playback.playTab',
   'playback.playScene',
@@ -60,7 +62,12 @@ export const INVOKE_CHANNELS = [
   'library.location',
   'library.pickNewLocation',
   'library.moveTo',
-  'library.resetLocation'
+  'library.resetLocation',
+  'backups.list',
+  'backups.create',
+  'backups.restore',
+  'data.export',
+  'data.import'
 ] as const
 
-export const EVENT_CHANNELS = ['state', 'library', 'toast', 'import.progress', 'hotkey', 'import.open', 'library.moveProgress'] as const
+export const EVENT_CHANNELS = ['state', 'library', 'toast', 'import.progress', 'hotkey', 'import.open', 'library.moveProgress', 'transfer.progress'] as const

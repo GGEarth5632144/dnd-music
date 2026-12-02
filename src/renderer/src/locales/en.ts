@@ -100,22 +100,47 @@ export const en: Shape<typeof th> = {
     capture: 'Use what is playing now for this scene',
     deleteConfirm: 'Delete the scene "{{name}}"? The music and sounds stay in your library.',
     tooltip: 'Click to switch music and ambience in one go',
+    scrollLeft: 'Scroll left',
+    scrollRight: 'Scroll right',
     name: 'Scene name',
     namePlaceholder: 'e.g. Ambush in the woods',
+    image: 'Background picture',
+    imageAdd: 'Add a background picture',
+    imageChange: 'Change picture',
+    imageHint: 'PNG, JPG or WebP. The app keeps a resized copy in your library.',
     icon: 'Icon',
     musicLabel: 'Music',
-    music: { tab: 'Play a playlist', keep: 'Keep current music', stop: 'Stop music' },
+    keepMusic: 'Keep the current music',
+    keepMusicHint: 'The music playing now carries on; only the ambience changes.',
+    songsFirst: 'Play these songs first (optional)',
+    addSong: 'Add a song',
+    dragToReorder: 'Drag to reorder',
+    pickerSearch: 'Search by title or tag',
+    pickerEmpty: 'No matching tracks',
+    inPlaylist: 'In playlist',
+    thenLabel: 'Then',
+    then: {
+      shuffle: 'Shuffle the playlist',
+      sequential: 'Play the playlist in order',
+      repeat: 'Repeat these songs',
+      stop: 'Stop'
+    },
     playlist: 'Playlist (tab)',
     pickPlaylist: 'Choose a tab',
     songCount: '{{count}} songs',
-    startWith: 'Start with',
-    startAuto: 'Tab mode ({{mode}})',
-    emptyPlaylistHint: 'This tab has no music yet; the scene plays only its ambience until you add songs.',
+    repeatNeedsSongs: 'Add at least one song to repeat',
+    stopHint: 'Plays the chosen songs once, then goes quiet',
+    silenceHint: 'The music fades out when this scene starts',
+    emptyPlaylistHint: 'This tab has no music yet; the scene plays only the chosen songs and ambience until you add some.',
     ambienceLabel: 'Ambience',
-    ambienceCount: '{{count}}/{{max}} selected',
+    addAmbience: 'Add ambience',
     keepAmbience: 'Keep the current ambience',
     keepAmbienceHint: 'For a fight that breaks out where the party is: the rain or forest keeps going.',
-    noAmbience: 'No ambience files in your library yet',
+    randomLabel: 'Random effects',
+    randomHint: 'Plays one of the chosen effects now and then: thunder, birds, a creaking door.',
+    addRandom: 'Add effect',
+    noPads: 'No sound effect pads yet',
+    randomEvery: 'Every {{min}}-{{max}} s',
     setVolumes: 'Set levels when the scene starts',
     setVolumesHint: 'Music and ambience glide to these levels',
     hotkey: 'Hotkey',
@@ -125,6 +150,7 @@ export const en: Shape<typeof th> = {
       keepMusic: 'Current music',
       stopMusic: 'No music',
       noSongs: '{{name}} (no songs yet)',
+      repeat: 'repeat',
       keepAmbience: 'Keeps the current ambience',
       same: 'same',
       silence: 'No ambience'
@@ -180,6 +206,7 @@ export const en: Shape<typeof th> = {
     resultDuplicates: '{{count}} already in library (added to the tab instead)',
     resultFailed: '{{count}} failed',
     dropHere: 'Drop files or folders to add music',
+    dropInDialog: 'Or drag files and folders here',
     scanning: 'Reading files {{done}}/{{total}}',
     foundIn: 'Found {{count}} files in {{roots}}',
     reviewHint: 'Tab, type and tags were guessed from folder names, file names and the tags inside each file. Edit anything, and untick what you do not want.',
@@ -203,6 +230,10 @@ export const en: Shape<typeof th> = {
     disclaimer: 'Only use music you have the rights to. Files are copied into the app library on this computer only.',
     formats: 'mp3, ogg, wav, flac, m4a up to 200 MB each'
   },
+  layout: {
+    resize: 'Resize panel',
+    resizeHint: 'Drag to resize, double-click to reset'
+  },
   player: {
     nothing: 'Nothing playing',
     paused: 'Paused',
@@ -215,7 +246,9 @@ export const en: Shape<typeof th> = {
     pin: 'Keep on top',
     unpin: 'Stop keeping on top',
     mixer: 'Mixer',
-    notInVoiceWarning: 'The bot is not in a channel yet; sound starts when it joins'
+    notInVoiceWarning: 'The bot is not in a channel yet; sound starts when it joins',
+    upNext: 'Up next',
+    upNextEmpty: 'Nothing else in the queue'
   },
   setup: {
     title: 'Set up your bot',
@@ -317,12 +350,15 @@ export const en: Shape<typeof th> = {
       showMixer: 'All four faders in the player bar',
       showMixerHint: 'When off, only the master fader shows; the mixer button opens the rest',
       showScenes: 'Scene bar at the top',
-      showScenesHint: 'Cards that switch music and ambience together in one click'
+      showScenesHint: 'Cards that switch music and ambience together in one click',
+      sizes: 'Panel sizes',
+      sizesHint: 'Drag the gap between panels to resize them; double-click it to reset.',
+      resetSizes: 'Reset sizes'
     },
     playback: {
       fadesTitle: 'Fades',
       crossfadeHint: 'The old track fades out while the new one fades in. Each tab can override it.',
-      stopFade: 'Fade when stopping',
+      stopFade: 'Fade when stopping or pausing',
       ambienceFade: 'Fade when ambience starts / stops',
       sfxTitle: 'Sound effects',
       polyphony: 'Overlapping SFX at most',
@@ -364,6 +400,38 @@ export const en: Shape<typeof th> = {
     changeToken: 'Change token / bot',
     changeTokenHint: 'Stop using this bot and set up another',
     changeTokenConfirm: 'Stop using this bot and go back to bot setup?',
+    data: {
+      backupsTitle: 'Backups',
+      backupsHint: 'Before every update the app backs up your playlists, scenes, effect pads and settings, keeping the last 5. Your audio files are never touched.',
+      backupNow: 'Back up now',
+      backupNowHint: 'Keep the current state before trying big changes',
+      backupButton: 'Back up',
+      noBackups: 'No backups yet',
+      reasons: {
+        update: 'Before update (from {{version}})',
+        manual: 'Manual',
+        restore: 'Before restore',
+        import: 'Before import'
+      },
+      olderVersion: 'pre-2.1',
+      backupContents: '{{tracks}} tracks · {{scenes}} scenes · version {{version}}',
+      restore: 'Restore',
+      restoreConfirm: 'Restore the data from {{date}}? Your current playlists, scenes and settings are replaced (the app backs them up first), then the app restarts.',
+      transferTitle: 'Move to another PC',
+      transferHint: 'A .dndmusic file holds your playlists, scenes, effect pads, scene pictures and settings in one file. The bot token is never included.',
+      includeAudio: 'Include your audio files',
+      includeAudioHint: 'Makes the file larger. Without them, the other PC needs the same audio files already.',
+      exportLabel: 'Export your whole setup',
+      exportHint: 'Saves a .dndmusic file',
+      exportButton: 'Export',
+      exported: 'Exported: {{path}}',
+      importLabel: 'Import a setup',
+      importHint: 'Replaces the current data with a .dndmusic file (backed up first)',
+      importButton: 'Import',
+      importConfirm: 'Importing replaces your current playlists, scenes, effect pads and settings with the ones in the file. The app backs up the current data first, then restarts.',
+      working: { export: 'Exporting...', import: 'Importing...', restore: 'Restoring...' },
+      restarting: 'Done. Restarting the app...'
+    },
     storage: {
       libraryTitle: 'Library',
       location: 'Location',
@@ -496,7 +564,7 @@ export const en: Shape<typeof th> = {
       notBuiltin: 'Only default tabs can be reset'
     },
     sfx: { notFound: 'Sound effect not found' },
-    scenes: { notFound: 'Scene not found' },
+    scenes: { notFound: 'Scene not found', imageInvalid: 'This picture cannot be opened, or it is too large' },
     playback: { queueEmpty: 'There is no next track' },
     update: {
       inSession: 'Leave the voice channel before installing the update',
@@ -505,6 +573,18 @@ export const en: Shape<typeof th> = {
     hotkeys: { conflict: 'Some hotkeys are used by another program: {{keys}}' },
     app: { linkBlocked: 'This link cannot be opened' },
     ffmpeg: { missing: 'The audio decoder (FFmpeg) is missing. Reinstall the app.', timeout: 'Reading the file took too long' },
-    import: { busy: 'An import is already running' }
+    import: { busy: 'An import is already running' },
+    data: {
+      salvaged: 'A data file was damaged. The app recovered almost everything, skipped {{count}} unreadable entries and kept the original file in the data folder.',
+      unreadable: 'A data file could not be read. The original was kept; restore one in Settings > Storage > Backups.',
+      importInvalid: 'This is not a DND Music setup file, or it is damaged.',
+      importFailed: 'The import failed. Your current data is untouched.'
+    },
+    backups: {
+      madeOnUpdate: 'Updated. Your data from version {{version}} was backed up; restore it in Settings > Storage if needed.',
+      madeOnUpdateOlder: 'Updated. Your data from the previous version was backed up; restore it in Settings > Storage if needed.',
+      notFound: 'Backup not found',
+      nothing: 'There is no data to back up yet'
+    }
   }
 }

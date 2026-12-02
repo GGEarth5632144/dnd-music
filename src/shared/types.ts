@@ -131,27 +131,50 @@ export const SfxPadSchema = z.object({
 })
 export type SfxPad = z.infer<typeof SfxPadSchema>
 
-/** What a scene does with the music: play a tab as its playlist, leave the current music alone, or fade it out. */
-export const SCENE_MUSIC = ['tab', 'keep', 'stop'] as const
-export type SceneMusic = (typeof SCENE_MUSIC)[number]
+/** "set" = the scene sets the music (its own songs, then `then`); "keep" = whatever plays carries on. */
+export const SCENE_MUSIC_MODES = ['set', 'keep'] as const
+export type SceneMusicMode = (typeof SCENE_MUSIC_MODES)[number]
+
+/**
+ * What plays after the scene's own songs: the rest of a playlist (shuffled or in order), the scene's songs
+ * again, or silence. With no songs of its own, "stop" turns the music off when the scene starts.
+ */
+export const SCENE_THEN = ['shuffle', 'sequential', 'repeat', 'stop'] as const
+export type SceneThen = (typeof SCENE_THEN)[number]
+
+export const MAX_SCENE_SONGS = 50
+export const MAX_RANDOM_SFX = 6
 
 export const SceneVolumesSchema = z.object({ music: z.number().min(0).max(1), ambience: z.number().min(0).max(1) })
 
+/** Sound effects a scene plays by itself now and then (distant thunder, a wolf), at a random moment in the range. */
+export const RandomSfxSchema = z.object({
+  padIds: z.array(z.string()).max(MAX_RANDOM_SFX).default([]),
+  minSec: z.number().int().min(5).max(600).default(20),
+  maxSec: z.number().int().min(5).max(600).default(60)
+})
+export type RandomSfx = z.infer<typeof RandomSfxSchema>
+
 /**
  * A saved mood the DM switches to in one click or one hotkey ("Tavern evening", "Roll initiative"):
- * a playlist (tab), the ambience loops around it and optionally the music/ambience balance.
+ * its songs, the ambience loops around them, random effects and optionally the music/ambience balance.
  */
 export const SceneSchema = z.object({
   id: z.string(),
   name: LocalizedTextSchema,
   icon: z.string().default('map'),
-  music: z.enum(SCENE_MUSIC).default('tab'),
+  /** Background picture: a file name inside the library's scene-images folder. */
+  image: z.string().max(120).nullable().default(null),
+  musicMode: z.enum(SCENE_MUSIC_MODES).default('set'),
+  /** Songs played first, in this order (any music in the library). */
+  queue: z.array(z.string()).max(MAX_SCENE_SONGS).default([]),
+  then: z.enum(SCENE_THEN).default('shuffle'),
+  /** Playlist used by then = shuffle | sequential. */
   tabId: z.string().nullable().default(null),
-  /** Track the playlist starts with; null = the tab's own mode decides (shuffle, in order, loop one). */
-  startTrackId: z.string().nullable().default(null),
   /** true = ambience already playing carries on, e.g. a fight breaks out wherever the party stands. */
   keepAmbience: z.boolean().default(false),
   ambienceIds: z.array(z.string()).default([]),
+  randomSfx: RandomSfxSchema.prefault({}),
   /** Levels the scene sets with the mixer's smooth ramp; null = leave the mixer as it is. */
   volumes: SceneVolumesSchema.nullable().default(null),
   hotkey: AcceleratorSchema.default(''),
@@ -159,8 +182,11 @@ export const SceneSchema = z.object({
 })
 export type Scene = z.infer<typeof SceneSchema>
 
+/** Version of library.json written by this build; older files are migrated on load (see main/migrate.ts). */
+export const LIBRARY_SCHEMA_VERSION = 2
+
 export const LibrarySchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(LIBRARY_SCHEMA_VERSION),
   packVersion: z.number().int().nonnegative().default(0),
   tracks: z.array(TrackSchema).default([]),
   tabs: z.array(TabSchema).default([]),
@@ -212,7 +238,10 @@ export const LayoutSchema = z.object({
   showTabIcons: z.boolean().default(true),
   showTags: z.boolean().default(true),
   showMixer: z.boolean().default(true),
-  showScenes: z.boolean().default(true)
+  showScenes: z.boolean().default(true),
+  /** Panel sizes in percent of the window, set by dragging the dividers. */
+  sfxSize: z.number().min(15).max(60).default(28),
+  playerSize: z.number().min(8).max(45).default(12)
 })
 export type Layout = z.infer<typeof LayoutSchema>
 
@@ -277,6 +306,27 @@ export interface LibraryLocation {
   freeBytes: number | null
 }
 
+/** A copy of library.json and settings.json kept in %APPDATA%\DND Music\Backups (Settings > Storage). */
+export interface BackupInfo {
+  id: string
+  createdAt: number
+  /** App version that made the copy. */
+  appVersion: string
+  /** update = first start of a new version; restore/import = taken just before replacing the data. */
+  reason: 'update' | 'manual' | 'restore' | 'import'
+  /** Number of songs, ambience and effects in the copied library (null when it had no library). */
+  trackCount: number | null
+  sceneCount: number | null
+}
+
+/** Result of export / import of a whole setup (.dndmusic zip). */
+export interface TransferProgress {
+  phase: 'pack' | 'unpack' | 'done' | 'error'
+  done: number
+  total: number
+  errorCode?: string
+}
+
 export interface LibraryMoveProgress {
   phase: 'copy' | 'verify' | 'cleanup' | 'done' | 'error'
   done: number
@@ -335,6 +385,8 @@ export interface AppState {
     /** Last scene the DM switched to; cleared by Stop, Panic or picking a tab by hand. */
     activeSceneId: string | null
     music: { trackId: string; positionMs: number; durationMs: number } | null
+    /** The next few songs in the queue (shown when the player is made taller). */
+    upNext: string[]
     ambience: string[]
     sfx: string[]
     volumes: Volumes

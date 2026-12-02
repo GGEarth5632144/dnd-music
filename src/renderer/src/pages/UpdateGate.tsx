@@ -98,7 +98,7 @@ export function UpdateGate({ onDone }: { onDone: () => void }) {
       <h1 className="text-xl font-semibold tracking-tight">{t('update.available', { version: result.version })}</h1>
       <p className="mt-1 text-xs text-muted-foreground">{t('update.current', { version: version ?? '' })}</p>
       {result.notes && (
-        <div className="mt-5 w-full rounded-2xl bg-muted/60 text-left">
+        <div className="mt-5 w-full rounded-2xl bg-card text-left ring-1 ring-foreground/5">
           <p className="px-4 pt-3 text-xs font-medium text-muted-foreground">{t('update.whatsNew')}</p>
           <ScrollArea className="max-h-56">
             <p className="px-4 pt-1 pb-3 text-sm whitespace-pre-wrap">{result.notes}</p>

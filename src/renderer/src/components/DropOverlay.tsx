@@ -32,8 +32,10 @@ export function DropOverlay() {
       const files = [...(e.dataTransfer?.files ?? [])]
       const paths = files.map((file) => window.api.pathForFile(file)).filter(Boolean)
       if (paths.length === 0) return
-      const { selectedTabId, view, openDialog } = useStore.getState()
-      openDialog({ type: 'import', paths, kind: 'music', tabId: view === 'console' ? selectedTabId : null })
+      const { selectedTabId, view, openDialog, dialog } = useStore.getState()
+      // With the import dialog already open, the files go into it (keeping its kind and target tab).
+      if (dialog?.type === 'import') openDialog({ ...dialog, paths })
+      else openDialog({ type: 'import', paths, kind: 'music', tabId: view === 'console' ? selectedTabId : null })
     }
     window.addEventListener('dragenter', onEnter)
     window.addEventListener('dragleave', onLeave)

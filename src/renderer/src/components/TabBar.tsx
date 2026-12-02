@@ -13,9 +13,9 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger
 } from '@renderer/components/ui/dropdown-menu'
-import { ScrollArea, ScrollBar } from '@renderer/components/ui/scroll-area'
 import { call } from '../lib/api'
 import { text } from '../lib/format'
+import { edgeFadeMask, useHorizontalScroll } from '../lib/horizontal-scroll'
 import { tabIcon } from '../lib/icons'
 import { TRACK_DRAG_TYPE, succeeded, useStore, type TrackDragPayload } from '../lib/store'
 import { Equalizer, IconButton } from './common'
@@ -62,8 +62,8 @@ function SortableTab({ tab, selected, playing }: { tab: Tab; selected: boolean; 
         )
       }}
       className={cn(
-        'h-8 gap-2 px-3.5 text-[0.8125rem] text-muted-foreground hover:text-foreground',
-        selected && 'bg-secondary text-foreground shadow-xs hover:bg-secondary dark:hover:bg-secondary',
+        'h-8 gap-2 rounded-full px-3.5 text-[0.8125rem] text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
+        selected && 'bg-secondary font-medium text-foreground shadow-xs hover:bg-secondary dark:hover:bg-secondary',
         dropping && 'bg-primary/15 text-primary ring-2 ring-primary',
         isDragging && 'z-10 opacity-80 shadow-lg',
         tab.hidden && 'opacity-50'
@@ -87,6 +87,8 @@ export function TabBar() {
   const setShowHidden = useStore((s) => s.setShowHiddenTabs)
   const openDialog = useStore((s) => s.openDialog)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  const scroll = useHorizontalScroll<HTMLDivElement>()
+  const mask = edgeFadeMask(scroll.canLeft, scroll.canRight)
 
   const visible = library.tabs.filter((tab) => showHidden || !tab.hidden)
   const ids = visible.map((tab) => tab.id)
@@ -105,8 +107,14 @@ export function TabBar() {
 
   return (
     <div className="flex shrink-0 items-center gap-1 px-3 pb-2">
-      <ScrollArea className="min-w-0 flex-1">
-        <div className="flex w-max items-center gap-1 py-1">
+      {/* A card-coloured strip so the tabs read as one control, not text floating on the background. */}
+      <div
+        ref={scroll.ref}
+        data-testid="tab-bar"
+        className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden rounded-full bg-card ring-1 ring-foreground/5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={mask ? { maskImage: mask } : undefined}
+      >
+        <div className="flex w-max items-center gap-1 p-1">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
               {visible.map((tab) => (
@@ -115,8 +123,7 @@ export function TabBar() {
             </SortableContext>
           </DndContext>
         </div>
-        <ScrollBar orientation="horizontal" className="h-1.5" />
-      </ScrollArea>
+      </div>
       <IconButton icon={PlusIcon} size="icon-sm" label={t('tabs.new')} onClick={() => openDialog({ type: 'tab', tabId: null })} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

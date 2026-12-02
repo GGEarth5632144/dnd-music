@@ -116,7 +116,7 @@ export function TrackRow({ track, tab, index }: { track: Track; tab: Tab | null;
           }}
           onDoubleClick={play}
           className={cn(
-            'group/row flex min-h-[var(--row-h)] items-center gap-3 rounded-xl px-2 transition-colors hover:bg-foreground/5 data-[state=open]:bg-foreground/5',
+            'group/row flex min-h-[var(--row-h)] items-center gap-3 rounded-xl px-2 transition-colors hover:bg-secondary data-[state=open]:bg-secondary',
             isPlaying && 'bg-primary/10 hover:bg-primary/15'
           )}
         >
