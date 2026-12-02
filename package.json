@@ -1,7 +1,7 @@
 {
   "name": "dnd-music",
   "productName": "DND Music",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Desktop soundboard for tabletop game masters that plays music into Discord voice channels through your own bot.",
   "main": "./out/main/index.js",
   "author": "GGEarth5632144",
