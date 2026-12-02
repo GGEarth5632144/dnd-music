@@ -1,44 +1,178 @@
 @import 'tailwindcss';
-@import '@fontsource/ibm-plex-sans-thai/400.css';
-@import '@fontsource/ibm-plex-sans-thai/500.css';
-@import '@fontsource/ibm-plex-sans-thai/600.css';
-@import '@fontsource/ibm-plex-sans-thai/700.css';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource-variable/noto-sans-thai/index.css';
 
-@theme {
-  --font-sans: 'IBM Plex Sans Thai', 'Segoe UI', system-ui, sans-serif;
-  --color-bg: #100f1a;
-  --color-panel: #17162a;
-  --color-panel-2: #201e38;
-  --color-line: #2e2b4d;
-  --color-text: #ece9f6;
-  --color-muted: #9b97b8;
-  --color-ink: #1a1405;
-  --color-gold: #d6a640;
-  --color-gold-strong: #e9bd5c;
-  --color-danger: #e25555;
-  --color-ok: #3fbf7f;
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Apple-style minimal theme: near-neutral greys, one accent colour, soft large radii.
+ * Every value the DM can customise (theme, accent, radius, density, scale) is a data attribute on <html>,
+ * set by lib/appearance.ts. The window title bar colours in main/window.ts must match --background.
+ */
+:root {
+  --radius: 0.75rem;
+  --brand: #5856d6;
+  --brand-foreground: #ffffff;
+
+  --background: #f5f5f7;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-foreground);
+  --secondary: #e8e8ed;
+  --secondary-foreground: #1d1d1f;
+  --muted: #e8e8ed;
+  --muted-foreground: #6e6e73;
+  --accent: #ebebf0;
+  --accent-foreground: #1d1d1f;
+  --destructive: #ff3b30;
+  --success: #34c759;
+  --warning: #ff9500;
+  --border: rgb(0 0 0 / 0.08);
+  --input: rgb(0 0 0 / 0.1);
+  --ring: color-mix(in oklab, var(--brand) 55%, transparent);
+  --sidebar: #ececf0;
+
+  /* Density: row height of track lists and the height of SFX pads. */
+  --row-h: 3rem;
+  --pad-h: 4.25rem;
+  --gap: 0.75rem;
 }
 
-html,
-body,
-#root {
-  height: 100%;
+.dark {
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --card: #1c1c1e;
+  --card-foreground: #f5f5f7;
+  --popover: #232325;
+  --popover-foreground: #f5f5f7;
+  --secondary: #2c2c2e;
+  --secondary-foreground: #f5f5f7;
+  --muted: #2c2c2e;
+  --muted-foreground: #98989d;
+  --accent: #2c2c2e;
+  --accent-foreground: #f5f5f7;
+  --destructive: #ff453a;
+  --success: #30d158;
+  --warning: #ff9f0a;
+  --border: rgb(255 255 255 / 0.08);
+  --input: rgb(255 255 255 / 0.12);
+  --sidebar: #0f0f10;
 }
 
-body {
-  margin: 0;
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  user-select: none;
-  overflow: hidden;
+/* Accent colours: Apple system colours, light shade first, then the brighter dark-mode shade. */
+[data-accent='blue'] { --brand: #007aff; }
+.dark[data-accent='blue'] { --brand: #0a84ff; }
+[data-accent='indigo'] { --brand: #5856d6; }
+.dark[data-accent='indigo'] { --brand: #6e6cf0; }
+[data-accent='purple'] { --brand: #af52de; }
+.dark[data-accent='purple'] { --brand: #bf5af2; }
+[data-accent='pink'] { --brand: #ff2d55; }
+.dark[data-accent='pink'] { --brand: #ff375f; }
+[data-accent='red'] { --brand: #ff3b30; }
+.dark[data-accent='red'] { --brand: #ff453a; }
+[data-accent='orange'] { --brand: #ff9500; }
+.dark[data-accent='orange'] { --brand: #ff9f0a; }
+[data-accent='yellow'] { --brand: #ffcc00; --brand-foreground: #1d1d1f; }
+.dark[data-accent='yellow'] { --brand: #ffd60a; }
+[data-accent='green'] { --brand: #34c759; }
+.dark[data-accent='green'] { --brand: #30d158; }
+[data-accent='teal'] { --brand: #30b0c7; }
+.dark[data-accent='teal'] { --brand: #40c8e0; --brand-foreground: #062b33; }
+[data-accent='graphite'] { --brand: #8e8e93; }
+.dark[data-accent='graphite'] { --brand: #aeaeb2; --brand-foreground: #1c1c1e; }
+
+[data-radius='square'] { --radius: 0.2rem; }
+[data-radius='small'] { --radius: 0.4rem; }
+[data-radius='medium'] { --radius: 0.6rem; }
+[data-radius='round'] { --radius: 0.75rem; }
+
+[data-density='compact'] { --row-h: 2.5rem; --pad-h: 3.5rem; --gap: 0.5rem; }
+[data-density='comfortable'] { --row-h: 3rem; --pad-h: 4.25rem; --gap: 0.75rem; }
+[data-density='spacious'] { --row-h: 3.5rem; --pad-h: 5rem; --gap: 1rem; }
+
+[data-reduce-motion] *,
+[data-reduce-motion] *::before,
+[data-reduce-motion] *::after {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
 }
 
-input,
-textarea,
-select {
-  user-select: text;
+@theme inline {
+  --font-sans: 'Inter Variable', 'Noto Sans Thai Variable', 'Segoe UI Variable', system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    margin: 0;
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+    letter-spacing: -0.005em;
+    user-select: none;
+    overflow: hidden;
+  }
+  input,
+  textarea {
+    user-select: text;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: default;
+  }
+}
+
+/* The top bar doubles as the window's drag handle (the native title bar is hidden). */
+.app-drag {
+  -webkit-app-region: drag;
+}
+.app-drag button,
+.app-drag input,
+.app-drag [role='tab'],
+.app-drag [role='button'],
+.no-drag {
+  -webkit-app-region: no-drag;
 }
 
 ::-webkit-scrollbar {
@@ -46,59 +180,43 @@ select {
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-line);
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
   border-radius: 10px;
-  border: 2px solid transparent;
+  border: 3px solid transparent;
   background-clip: content-box;
 }
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--foreground) 30%, transparent);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-.range {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--color-line);
-  outline: none;
-  cursor: pointer;
-}
-.range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 999px;
-  background: var(--color-gold);
-  border: 2px solid var(--color-bg);
-}
-.range:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px rgb(214 166 64 / 0.35);
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-gold);
-  outline-offset: 2px;
-}
-
-@keyframes pulse-bar {
+/* Three bouncing bars next to whatever is playing. */
+@keyframes eq-bar {
   0%,
   100% {
-    transform: scaleY(0.35);
+    transform: scaleY(0.3);
   }
   50% {
     transform: scaleY(1);
   }
 }
-.eq span {
-  display: inline-block;
-  width: 3px;
+.eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
   height: 12px;
-  margin-right: 2px;
-  background: var(--color-gold);
+}
+.eq span {
+  width: 3px;
+  height: 100%;
   border-radius: 2px;
+  background: currentColor;
   transform-origin: bottom;
-  animation: pulse-bar 0.9s ease-in-out infinite;
+  animation: eq-bar 0.9s ease-in-out infinite;
 }
 .eq span:nth-child(2) {
   animation-delay: 0.2s;

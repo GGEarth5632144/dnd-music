@@ -1,18 +1,27 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Download, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { DownloadSimpleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import type { StartupUpdateResult } from '@shared/types'
+import { Button } from '@renderer/components/ui/button'
+import { Card, CardContent } from '@renderer/components/ui/card'
+import { Progress } from '@renderer/components/ui/progress'
+import { ScrollArea } from '@renderer/components/ui/scroll-area'
+import { Spinner } from '@renderer/components/ui/spinner'
 import { call } from '../lib/api'
 import { attempt, useStore } from '../lib/store'
-import { Button } from '../components/ui'
 import appIcon from '../../../../resources/icon.png'
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-full items-center justify-center p-6">
-      <div className="w-full max-w-lg rounded-2xl border border-line bg-panel p-8 text-center shadow-2xl">
-        <img src={appIcon} alt="" className="mx-auto mb-4 size-16" />
-        {children}
+    <div className="flex h-full flex-col">
+      <div className="app-drag h-12 shrink-0" />
+      <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-12">
+        <Card className="w-full max-w-md">
+          <CardContent className="flex flex-col items-center px-8 py-4 text-center">
+            <img src={appIcon} alt="" className="mb-5 size-16 rounded-2xl" />
+            {children}
+          </CardContent>
+        </Card>
       </div>
     </div>
   )
@@ -52,9 +61,9 @@ export function UpdateGate({ onDone }: { onDone: () => void }) {
   if (!result) {
     return (
       <Shell>
-        <LoaderCircle className="mx-auto mb-3 size-6 animate-spin text-gold" />
+        <Spinner className="mb-3 size-5 text-primary" />
         <p className="font-medium">{t('update.checking')}</p>
-        <p className="mt-1 text-xs text-muted">{t('update.current', { version: version ?? '' })}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t('update.current', { version: version ?? '' })}</p>
       </Shell>
     )
   }
@@ -65,22 +74,20 @@ export function UpdateGate({ onDone }: { onDone: () => void }) {
       <Shell>
         {failed ? (
           <>
-            <TriangleAlert className="mx-auto mb-3 size-6 text-danger" />
+            <WarningCircleIcon weight="fill" className="mb-3 size-7 text-destructive" />
             <p className="font-medium">{t('update.failed')}</p>
-            <Button className="mt-5" variant="primary" onClick={onDone}>
+            <Button className="mt-6" onClick={onDone}>
               {t('update.openApp')}
             </Button>
           </>
         ) : (
-          <>
+          <div className="w-full">
             <p className="font-medium">
               {update?.status === 'downloaded' ? t('update.restarting') : t('update.downloading', { version: result.version })}
             </p>
-            <div className="mt-4 h-2 overflow-hidden rounded-full bg-line">
-              <div className="h-full bg-gold transition-all" style={{ width: `${update?.percent ?? 0}%` }} />
-            </div>
-            <p className="mt-2 text-sm text-muted tabular-nums">{update?.percent ?? 0}%</p>
-          </>
+            <Progress value={update?.percent ?? 0} className="mt-5 h-1.5" />
+            <p className="mt-2 text-sm text-muted-foreground tabular-nums">{update?.percent ?? 0}%</p>
+          </div>
         )}
       </Shell>
     )
@@ -88,16 +95,20 @@ export function UpdateGate({ onDone }: { onDone: () => void }) {
 
   return (
     <Shell>
-      <h1 className="text-xl font-semibold">{t('update.available', { version: result.version })}</h1>
-      <p className="mt-1 text-xs text-muted">{t('update.current', { version: version ?? '' })}</p>
+      <h1 className="text-xl font-semibold tracking-tight">{t('update.available', { version: result.version })}</h1>
+      <p className="mt-1 text-xs text-muted-foreground">{t('update.current', { version: version ?? '' })}</p>
       {result.notes && (
-        <div className="mt-5 max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-4 text-left text-sm whitespace-pre-wrap">
-          <p className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">{t('update.whatsNew')}</p>
-          {result.notes}
+        <div className="mt-5 w-full rounded-2xl bg-muted/60 text-left">
+          <p className="px-4 pt-3 text-xs font-medium text-muted-foreground">{t('update.whatsNew')}</p>
+          <ScrollArea className="max-h-56">
+            <p className="px-4 pt-1 pb-3 text-sm whitespace-pre-wrap">{result.notes}</p>
+          </ScrollArea>
         </div>
       )}
-      <div className="mt-6 flex justify-center gap-2">
+      <div className="mt-6 flex w-full gap-2">
         <Button
+          variant="secondary"
+          className="flex-1"
           onClick={() => {
             void attempt(call('update.download'))
             onDone()
@@ -106,17 +117,17 @@ export function UpdateGate({ onDone }: { onDone: () => void }) {
           {t('update.later')}
         </Button>
         <Button
-          variant="primary"
-          icon={Download}
+          className="flex-1"
           onClick={() => {
             setInstalling(true)
             void attempt(call('update.download'))
           }}
         >
+          <DownloadSimpleIcon data-icon="inline-start" />
           {t('update.now')}
         </Button>
       </div>
-      <p className="mt-3 text-xs text-muted">{t('update.laterHint')}</p>
+      <p className="mt-3 text-xs text-muted-foreground">{t('update.laterHint')}</p>
     </Shell>
   )
 }

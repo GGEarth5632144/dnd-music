@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus } from 'lucide-react'
+import { ArrowsLeftRightIcon, CopyIcon, PlusIcon } from '@phosphor-icons/react'
 import { TAB_COLORS } from '@shared/types'
+import { Button } from '@renderer/components/ui/button'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@renderer/components/ui/field'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@renderer/components/ui/input-group'
+import { ToggleGroup, ToggleGroupItem } from '@renderer/components/ui/toggle-group'
 import { call } from '../lib/api'
-import { cx, text } from '../lib/format'
+import { text } from '../lib/format'
 import { tabIcon } from '../lib/icons'
 import { attempt, succeeded, useStore, type Dialog } from '../lib/store'
-import { Button, Modal, inputClass } from './ui'
+import { AppDialog } from './AppDialog'
 
 /** Shows a "moved to tab" toast; used by the dialog and by drag-and-drop onto a tab. */
 export function announceMove(count: number, tabName: string, mode: 'move' | 'copy'): void {
-  useStore
-    .getState()
-    .pushToast({ level: 'success', code: mode === 'move' ? 'ui.move.moved' : 'ui.move.copied', params: { count, tab: tabName } })
+  useStore.getState().pushToast({ level: 'success', code: mode === 'move' ? 'ui.move.moved' : 'ui.move.copied', params: { count, tab: tabName } })
 }
 
 /** Moves (or also adds) one or many tracks to another tab, or to a tab created right here. */
@@ -38,63 +40,64 @@ export function MoveDialog({ dialog, onClose }: { dialog: Extract<Dialog, { type
     if (tab) await moveTo(tab.id, name)
   }
 
+  const modeHint = mode === 'move' ? (dialog.fromTabId ? 'move.modeMoveHint' : 'move.modeMoveAllHint') : 'move.modeCopyHint'
+
   return (
-    <Modal title={t('move.title', { count })} onClose={onClose} width="max-w-xl">
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-2">
-          {(['move', 'copy'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMode(m)}
-              className={cx(
-                'rounded-lg border px-3 py-2 text-left text-sm',
-                mode === m ? 'border-gold bg-gold/15 text-gold' : 'border-line text-muted hover:text-text'
-              )}
-            >
-              <div className="font-medium">{t(m === 'move' ? 'move.modeMove' : 'move.modeCopy')}</div>
-              <div className="text-xs opacity-80">
-                {t(m === 'move' ? (dialog.fromTabId ? 'move.modeMoveHint' : 'move.modeMoveAllHint') : 'move.modeCopyHint')}
-              </div>
-            </button>
-          ))}
-        </div>
+    <AppDialog title={t('move.title', { count })} description={t('move.dragHint')} onClose={onClose} className="sm:max-w-xl">
+      <FieldGroup>
+        <Field>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            spacing={0}
+            value={mode}
+            onValueChange={(v) => v && setMode(v as 'move' | 'copy')}
+            className="w-full"
+          >
+            <ToggleGroupItem value="move" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+              <ArrowsLeftRightIcon />
+              {t('move.modeMove')}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="copy" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+              <CopyIcon />
+              {t('move.modeCopy')}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <FieldDescription>{t(modeHint)}</FieldDescription>
+        </Field>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {tabs
             .filter((tab) => tab.id !== dialog.fromTabId)
             .map((tab) => {
-              const Icon = tabIcon(tab.icon)
+              const TabIcon = tabIcon(tab.icon)
               const name = text(tab.name, lang)
               return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => void moveTo(tab.id, name)}
-                  className="flex items-center gap-2 rounded-lg border border-line bg-panel-2 px-3 py-2 text-left text-sm hover:border-gold/60"
-                >
-                  <Icon className="size-4 shrink-0" style={{ color: tab.color }} />
+                <Button key={tab.id} variant="secondary" className="h-11 justify-start rounded-2xl" onClick={() => void moveTo(tab.id, name)}>
+                  <TabIcon data-icon="inline-start" />
                   <span className="truncate">{name}</span>
-                </button>
+                </Button>
               )
             })}
         </div>
-        <div className="flex gap-2">
-          <input
-            className={inputClass}
-            placeholder={t('move.newTab')}
-            value={newName}
-            maxLength={60}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void createAndMove()
-            }}
-          />
-          <Button icon={Plus} className="shrink-0 whitespace-nowrap" disabled={!newName.trim()} onClick={() => void createAndMove()}>
-            {t('move.create')}
-          </Button>
-        </div>
-        <p className="text-xs text-muted">{t('move.dragHint')}</p>
-      </div>
-    </Modal>
+        <Field>
+          <FieldLabel htmlFor="move-new-tab">{t('move.newTab')}</FieldLabel>
+          <InputGroup>
+            <InputGroupInput
+              id="move-new-tab"
+              value={newName}
+              maxLength={60}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void createAndMove()}
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton variant="default" size="xs" disabled={!newName.trim()} onClick={() => void createAndMove()}>
+                <PlusIcon />
+                {t('move.create')}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+        </Field>
+      </FieldGroup>
+    </AppDialog>
   )
 }

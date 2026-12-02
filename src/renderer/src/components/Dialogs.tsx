@@ -1,20 +1,31 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { EyeOff, RotateCcw, Trash } from 'lucide-react'
+import { ArrowCounterClockwiseIcon, EyeIcon, EyeSlashIcon, TrashIcon } from '@phosphor-icons/react'
+import { QUICK_SLOTS, SFX_CATEGORIES, TAB_COLORS, type SfxCategory, type Tab, type Track } from '@shared/types'
 import {
-  QUICK_SLOTS,
-  SFX_CATEGORIES,
-  TAB_COLORS,
-  type SfxCategory,
-  type Tab
-} from '@shared/types'
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@renderer/components/ui/alert-dialog'
+import { Button } from '@renderer/components/ui/button'
+import { Checkbox } from '@renderer/components/ui/checkbox'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@renderer/components/ui/field'
+import { Input } from '@renderer/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@renderer/components/ui/select'
+import { Slider } from '@renderer/components/ui/slider'
+import { ToggleGroup, ToggleGroupItem } from '@renderer/components/ui/toggle-group'
 import { call } from '../lib/api'
-import { cx, formatDuration, text } from '../lib/format'
+import { acceleratorKeys, formatDuration, text } from '../lib/format'
 import { TAB_ICON_LIST } from '../lib/icons'
-import { attempt, useStore, type Dialog } from '../lib/store'
+import { attempt, useStore, type Dialog as DialogState } from '../lib/store'
+import { AppDialog } from './AppDialog'
 import { ImportReview } from './ImportReview'
 import { MoveDialog } from './MoveDialog'
-import { Button, Field, Modal, Slider, inputClass } from './ui'
 
 export function Dialogs() {
   const dialog = useStore((s) => s.dialog)
@@ -36,30 +47,29 @@ export function Dialogs() {
   }
 }
 
-function ConfirmDialog({ dialog, onClose }: { dialog: Extract<Dialog, { type: 'confirm' }>; onClose: () => void }) {
+function ConfirmDialog({ dialog, onClose }: { dialog: Extract<DialogState, { type: 'confirm' }>; onClose: () => void }) {
   const { t } = useTranslation()
   return (
-    <Modal
-      title={t('common.confirm')}
-      onClose={onClose}
-      width="max-w-md"
-      footer={
-        <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button
-            variant={dialog.danger ? 'danger' : 'primary'}
+    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('common.confirm')}</AlertDialogTitle>
+          <AlertDialogDescription className="whitespace-pre-line">{dialog.message}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel variant="secondary">{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogAction
+            variant={dialog.danger ? 'destructive' : 'default'}
             onClick={() => {
               onClose()
               void dialog.onConfirm()
             }}
           >
-            {t('common.continue')}
-          </Button>
-        </>
-      }
-    >
-      <p className="text-sm">{dialog.message}</p>
-    </Modal>
+            {dialog.confirmLabel ?? t('common.continue')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
@@ -72,179 +82,167 @@ function TabDialog({ tabId, onClose }: { tabId: string | null; onClose: () => vo
   const tab: Tab | undefined = tabId ? library.tabs.find((x) => x.id === tabId) : undefined
   const [name, setName] = useState(tab ? text(tab.name, lang) : '')
   const [icon, setIcon] = useState(tab?.icon ?? 'music')
-  const [color, setColor] = useState(tab?.color ?? TAB_COLORS[0])
   const [crossfade, setCrossfade] = useState<number | null>(tab?.crossfadeMs ?? null)
   const [ambienceIds, setAmbienceIds] = useState<string[]>(tab?.ambienceIds ?? [])
   const ambienceTracks = tab
-    ? tab.trackIds.map((id) => library.tracks.find((x) => x.id === id)).filter((x) => x && x.kind === 'ambience' && !x.hidden)
+    ? tab.trackIds.map((id) => library.tracks.find((x) => x.id === id)).filter((x): x is Track => !!x && x.kind === 'ambience' && !x.hidden)
     : []
 
   const save = async (): Promise<void> => {
     const trimmed = name.trim()
     if (!trimmed) return
     if (!tab) {
+      // Tabs are monochrome now; the stored colour only keeps older libraries valid.
+      const color = TAB_COLORS[library.tabs.length % TAB_COLORS.length]!
       const created = await attempt(call('tabs.create', { name: trimmed, icon, color }))
       if (created) useStore.getState().selectTab(created.id)
     } else {
       const nameChanged = trimmed !== text(tab.name, lang)
       await attempt(
-        call('tabs.update', {
-          id: tab.id,
-          ...(nameChanged ? { name: trimmed } : {}),
-          icon,
-          color,
-          crossfadeMs: crossfade,
-          ambienceIds
-        })
+        call('tabs.update', { id: tab.id, ...(nameChanged ? { name: trimmed } : {}), icon, crossfadeMs: crossfade, ambienceIds })
       )
     }
     onClose()
   }
 
-  const footerLeft = tab && (
-    <div className="mr-auto flex gap-2">
-      {tab.source === 'builtin' ? (
-        <Button
-          icon={RotateCcw}
-          variant="ghost"
-          onClick={() =>
-            openDialog({
-              type: 'confirm',
-              message: t('tabs.resetConfirm', { name: text(tab.name, lang) }),
-              onConfirm: () => void attempt(call('tabs.reset', { id: tab.id }))
-            })
-          }
-        >
-          {t('common.reset')}
-        </Button>
-      ) : (
-        <Button
-          icon={Trash}
-          variant="ghost"
-          className="text-danger"
-          onClick={() =>
-            openDialog({
-              type: 'confirm',
-              danger: true,
-              message: t('tabs.deleteConfirm', { name: text(tab.name, lang) }),
-              onConfirm: () => void attempt(call('tabs.delete', { id: tab.id }))
-            })
-          }
-        >
-          {t('common.delete')}
-        </Button>
-      )}
-      <Button
-        icon={EyeOff}
-        variant="ghost"
-        onClick={() => {
-          void attempt(call('tabs.setHidden', { id: tab.id, hidden: !tab.hidden }))
-          onClose()
-        }}
-      >
-        {tab.hidden ? t('common.unhide') : t('common.hide')}
-      </Button>
-    </div>
-  )
+  const seconds = (crossfade ?? globalCrossfade) / 1000
 
   return (
-    <Modal
+    <AppDialog
       title={tab ? t('tabs.edit') : t('tabs.new')}
       onClose={onClose}
       footer={
         <>
-          {footerLeft}
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" disabled={!name.trim()} onClick={() => void save()}>
+          {tab && (
+            <div className="mr-auto flex gap-1">
+              {tab.source === 'builtin' ? (
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    openDialog({
+                      type: 'confirm',
+                      confirmLabel: t('common.reset'),
+                      message: t('tabs.resetConfirm', { name: text(tab.name, lang) }),
+                      onConfirm: () => void attempt(call('tabs.reset', { id: tab.id }))
+                    })
+                  }
+                >
+                  <ArrowCounterClockwiseIcon data-icon="inline-start" />
+                  {t('common.reset')}
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() =>
+                    openDialog({
+                      type: 'confirm',
+                      danger: true,
+                      confirmLabel: t('common.delete'),
+                      message: t('tabs.deleteConfirm', { name: text(tab.name, lang) }),
+                      onConfirm: () => void attempt(call('tabs.delete', { id: tab.id }))
+                    })
+                  }
+                >
+                  <TrashIcon data-icon="inline-start" />
+                  {t('common.delete')}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  void attempt(call('tabs.setHidden', { id: tab.id, hidden: !tab.hidden }))
+                  onClose()
+                }}
+              >
+                {tab.hidden ? <EyeIcon data-icon="inline-start" /> : <EyeSlashIcon data-icon="inline-start" />}
+                {tab.hidden ? t('common.unhide') : t('common.hide')}
+              </Button>
+            </div>
+          )}
+          <Button variant="secondary" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button disabled={!name.trim()} onClick={() => void save()}>
             {t('common.save')}
           </Button>
         </>
       }
     >
-      <div className="space-y-4">
-        <Field label={t('tabs.name')}>
-          <input className={inputClass} value={name} maxLength={60} autoFocus onChange={(e) => setName(e.target.value)} />
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="tab-name">{t('tabs.name')}</FieldLabel>
+          <Input
+            id="tab-name"
+            value={name}
+            maxLength={60}
+            autoFocus
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && void save()}
+          />
         </Field>
-        <Field label={t('tabs.icon')}>
-          <div className="grid grid-cols-9 gap-1">
+        <Field>
+          <FieldLabel>{t('tabs.icon')}</FieldLabel>
+          <ToggleGroup type="single" spacing={1} value={icon} onValueChange={(v) => v && setIcon(v)} className="grid w-full grid-cols-9">
             {TAB_ICON_LIST.map(({ name: iconName, Icon }) => (
-              <button
+              <ToggleGroupItem
                 key={iconName}
-                type="button"
-                onClick={() => setIcon(iconName)}
-                className={cx(
-                  'flex aspect-square items-center justify-center rounded-lg border',
-                  icon === iconName ? 'border-gold bg-gold/15' : 'border-line hover:bg-panel-2'
-                )}
+                value={iconName}
+                aria-label={iconName}
+                className="aspect-square h-auto min-w-0 rounded-xl data-[state=on]:bg-primary/15 data-[state=on]:text-primary"
               >
-                <Icon className="size-4" style={{ color }} />
-              </button>
+                <Icon className="size-5" weight={icon === iconName ? 'fill' : undefined} />
+              </ToggleGroupItem>
             ))}
-          </div>
-        </Field>
-        <Field label={t('tabs.color')}>
-          <div className="flex flex-wrap gap-2">
-            {TAB_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={c}
-                onClick={() => setColor(c)}
-                className={cx('size-7 rounded-full border-2', color === c ? 'border-white' : 'border-transparent')}
-                style={{ background: c }}
-              />
-            ))}
-          </div>
+          </ToggleGroup>
         </Field>
         {tab && (
           <>
-            <Field label={t('tabs.crossfade')} hint={crossfade === null ? t('tabs.crossfadeDefault') : undefined}>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  className="range flex-1"
-                  min={0}
-                  max={15}
-                  step={0.5}
-                  value={(crossfade ?? globalCrossfade) / 1000}
-                  onChange={(e) => setCrossfade(Math.round(Number(e.target.value) * 1000))}
-                />
-                <span className="w-12 text-right text-sm tabular-nums">{((crossfade ?? globalCrossfade) / 1000).toFixed(1)}s</span>
-                {crossfade !== null && (
-                  <Button variant="ghost" onClick={() => setCrossfade(null)}>
-                    {t('common.reset')}
-                  </Button>
-                )}
+            <Field>
+              <div className="flex items-center justify-between">
+                <FieldLabel>{t('tabs.crossfade')}</FieldLabel>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm tabular-nums">{seconds.toFixed(1)} s</span>
+                  {crossfade !== null && (
+                    <Button variant="ghost" size="xs" onClick={() => setCrossfade(null)}>
+                      {t('common.reset')}
+                    </Button>
+                  )}
+                </div>
               </div>
+              <Slider min={0} max={15} step={0.5} value={[seconds]} onValueChange={([v]) => setCrossfade(Math.round((v ?? 0) * 1000))} />
+              {crossfade === null && <FieldDescription>{t('tabs.crossfadeDefault')}</FieldDescription>}
             </Field>
             {ambienceTracks.length > 0 && (
-              <Field label={t('tabs.defaultAmbience')}>
-                <div className="space-y-1">
+              <Field>
+                <FieldLabel>{t('tabs.defaultAmbience')}</FieldLabel>
+                <div className="space-y-2">
                   {ambienceTracks.map((track) => {
-                    if (!track) return null
                     const checked = ambienceIds.includes(track.id)
                     return (
-                      <label key={track.id} className="flex items-center gap-2 text-sm">
-                        <input
-                          type="checkbox"
+                      <Field key={track.id} orientation="horizontal">
+                        <Checkbox
+                          id={`amb-${track.id}`}
                           checked={checked}
                           disabled={!checked && ambienceIds.length >= 3}
-                          onChange={() =>
+                          onCheckedChange={() =>
                             setAmbienceIds((prev) => (checked ? prev.filter((id) => id !== track.id) : [...prev, track.id]))
                           }
                         />
-                        {track.title}
-                      </label>
+                        <FieldLabel htmlFor={`amb-${track.id}`} className="font-normal">
+                          {track.title}
+                        </FieldLabel>
+                      </Field>
                     )
                   })}
                 </div>
               </Field>
             )}
-            {tab.source === 'builtin' && <p className="text-xs text-muted">{t('tabs.builtinNote')}</p>}
+            {tab.source === 'builtin' && <FieldDescription>{t('tabs.builtinNote')}</FieldDescription>}
           </>
         )}
-      </div>
-    </Modal>
+      </FieldGroup>
+    </AppDialog>
   )
 }
 
@@ -281,60 +279,62 @@ function TrackDialog({ trackId, onClose }: { trackId: string; onClose: () => voi
     onClose()
   }
 
+  const meta = [t(`tracks.kinds.${track.kind}`), formatDuration(track.durationMs), t(`tracks.sources.${track.source}`)]
+  if (track.author) meta.push(`${track.author}${track.license ? ` (${track.license})` : ''}`)
+
   return (
-    <Modal
+    <AppDialog
       title={t('tracks.edit')}
+      description={meta.join(' · ')}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" onClick={() => void save()}>
-            {t('common.save')}
+          <Button variant="secondary" onClick={onClose}>
+            {t('common.cancel')}
           </Button>
+          <Button onClick={() => void save()}>{t('common.save')}</Button>
         </>
       }
     >
-      <div className="space-y-4">
-        <p className="text-xs text-muted">
-          {t(`tracks.kinds.${track.kind}`)} · {formatDuration(track.durationMs)} · {t(`tracks.sources.${track.source}`)}
-          {track.author && ` · ${track.author} (${track.license ?? ''})`}
-        </p>
-        <Field label={t('tracks.title')}>
-          <input className={inputClass} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="track-title">{t('tracks.title')}</FieldLabel>
+          <Input id="track-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        <Field label={t('tracks.tags')}>
-          <input className={inputClass} value={tags} onChange={(e) => setTags(e.target.value)} />
+        <Field>
+          <FieldLabel htmlFor="track-tags">{t('tracks.tags')}</FieldLabel>
+          <Input id="track-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
         </Field>
-        <Field label={`${t('tracks.volume')} ${Math.round(volume * 100)}%`}>
-          <input
-            type="range"
-            className="range w-full"
-            min={0}
-            max={200}
-            value={Math.round(volume * 100)}
-            onChange={(e) => setVolume(Number(e.target.value) / 100)}
-          />
+        <Field>
+          <div className="flex items-center justify-between">
+            <FieldLabel>{t('tracks.volume')}</FieldLabel>
+            <span className="text-sm tabular-nums">{Math.round(volume * 100)}%</span>
+          </div>
+          <Slider min={0} max={200} step={1} value={[Math.round(volume * 100)]} onValueChange={([v]) => setVolume((v ?? 100) / 100)} />
         </Field>
         {track.kind !== 'sfx' && (
-          <Field label={t('tracks.tabs')}>
-            <div className="grid grid-cols-2 gap-1">
+          <Field>
+            <FieldLabel>{t('tracks.tabs')}</FieldLabel>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
               {library.tabs.map((tab) => (
-                <label key={tab.id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                <Field key={tab.id} orientation="horizontal" className="min-w-0">
+                  <Checkbox
+                    id={`track-tab-${tab.id}`}
                     checked={tabIds.includes(tab.id)}
-                    onChange={(e) =>
-                      setTabIds((prev) => (e.target.checked ? [...prev, tab.id] : prev.filter((id) => id !== tab.id)))
+                    onCheckedChange={(checked) =>
+                      setTabIds((prev) => (checked === true ? [...prev, tab.id] : prev.filter((id) => id !== tab.id)))
                     }
                   />
-                  <span className="truncate">{text(tab.name, lang)}</span>
-                </label>
+                  <FieldLabel htmlFor={`track-tab-${tab.id}`} className="min-w-0 truncate font-normal">
+                    {text(tab.name, lang)}
+                  </FieldLabel>
+                </Field>
               ))}
             </div>
           </Field>
         )}
-      </div>
-    </Modal>
+      </FieldGroup>
+    </AppDialog>
   )
 }
 
@@ -342,6 +342,7 @@ function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
   const { t } = useTranslation()
   const lang = useStore((s) => s.app!.language)
   const pad = useStore((s) => s.library!.sfxPads.find((p) => p.id === padId))
+  const sfxModifier = useStore((s) => s.settings!.hotkeys.sfxModifier)
   const openDialog = useStore((s) => s.openDialog)
   const [label, setLabel] = useState(pad ? text(pad.label, lang) : '')
   const [category, setCategory] = useState<SfxCategory>(pad?.category ?? 'other')
@@ -364,60 +365,81 @@ function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
   }
 
   return (
-    <Modal
+    <AppDialog
       title={t('sfx.edit')}
       onClose={onClose}
       footer={
         <>
           <Button
-            icon={Trash}
             variant="ghost"
-            className="mr-auto text-danger"
+            className="mr-auto text-destructive hover:text-destructive"
             onClick={() =>
               openDialog({
                 type: 'confirm',
                 danger: true,
+                confirmLabel: t('common.delete'),
                 message: t('sfx.deleteConfirm', { label: text(pad.label, lang) }),
                 onConfirm: () => void attempt(call('sfx.deletePad', { id: pad.id }))
               })
             }
           >
+            <TrashIcon data-icon="inline-start" />
             {t('common.delete')}
           </Button>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" onClick={() => void save()}>
-            {t('common.save')}
+          <Button variant="secondary" onClick={onClose}>
+            {t('common.cancel')}
           </Button>
+          <Button onClick={() => void save()}>{t('common.save')}</Button>
         </>
       }
     >
-      <div className="space-y-4">
-        <Field label={t('sfx.label')}>
-          <input className={inputClass} value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} />
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="pad-label">{t('sfx.label')}</FieldLabel>
+          <Input id="pad-label" value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} />
         </Field>
-        <Field label={t('sfx.category')}>
-          <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as SfxCategory)}>
-            {SFX_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {t(`sfx.categories.${c}`)}
-              </option>
-            ))}
-          </select>
+        <div className="grid grid-cols-2 gap-4">
+          <Field>
+            <FieldLabel>{t('sfx.category')}</FieldLabel>
+            <Select value={category} onValueChange={(v) => setCategory(v as SfxCategory)}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SFX_CATEGORIES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {t(`sfx.categories.${c}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel>{t('sfx.slot')}</FieldLabel>
+            <Select value={slot === null ? 'none' : String(slot)} onValueChange={(v) => setSlot(v === 'none' ? null : Number(v))}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{t('sfx.noSlot')}</SelectItem>
+                {Array.from({ length: QUICK_SLOTS }, (_, i) => i + 1).map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {n}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
+        <FieldDescription>{t('sfx.slotHintFor', { modifier: acceleratorKeys(sfxModifier).join('+') })}</FieldDescription>
+        <Field>
+          <div className="flex items-center justify-between">
+            <FieldLabel>{t('tracks.volume')}</FieldLabel>
+            <span className="text-sm tabular-nums">{Math.round(volume * 100)}%</span>
+          </div>
+          <Slider min={0} max={200} step={1} value={[Math.round(volume * 100)]} onValueChange={([v]) => setVolume((v ?? 100) / 100)} />
         </Field>
-        <Field label={t('sfx.slot')} hint={t('sfx.slotHint')}>
-          <select className={inputClass} value={slot ?? ''} onChange={(e) => setSlot(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">{t('sfx.noSlot')}</option>
-            {Array.from({ length: QUICK_SLOTS }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={`${t('tracks.volume')} ${Math.round(volume * 100)}%`}>
-          <Slider label={t('tracks.volume')} value={volume / 2} className="w-full" onChange={(v) => setVolume(v * 2)} />
-        </Field>
-      </div>
-    </Modal>
+      </FieldGroup>
+    </AppDialog>
   )
 }

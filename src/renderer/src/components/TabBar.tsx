@@ -1,31 +1,45 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { cn } from 'cn'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Ellipsis, EyeOff, Plus } from 'lucide-react'
+import { DotsThreeIcon, EyeSlashIcon, PlusIcon } from '@phosphor-icons/react'
 import type { Tab } from '@shared/types'
+import { Button } from '@renderer/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger
+} from '@renderer/components/ui/dropdown-menu'
+import { ScrollArea, ScrollBar } from '@renderer/components/ui/scroll-area'
 import { call } from '../lib/api'
-import { cx, text } from '../lib/format'
+import { text } from '../lib/format'
 import { tabIcon } from '../lib/icons'
 import { TRACK_DRAG_TYPE, succeeded, useStore, type TrackDragPayload } from '../lib/store'
+import { Equalizer, IconButton } from './common'
 import { announceMove } from './MoveDialog'
-import { IconButton, Menu } from './ui'
 
 function SortableTab({ tab, selected, playing }: { tab: Tab; selected: boolean; playing: boolean }) {
   const [dropping, setDropping] = useState(false)
   const lang = useStore((s) => s.app!.language)
   const paused = useStore((s) => s.app!.playback.paused)
+  const showIcon = useStore((s) => s.settings!.layout.showTabIcons)
   const selectTab = useStore((s) => s.selectTab)
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab.id })
-  const Icon = tabIcon(tab.icon)
+  const TabIcon = tabIcon(tab.icon)
+
   return (
-    <button
+    <Button
       ref={setNodeRef}
-      type="button"
+      variant="ghost"
+      size="sm"
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
+      // After the dnd-kit attributes, which would otherwise reset aria-pressed.
+      aria-pressed={selected}
       onClick={() => selectTab(tab.id)}
       // Tracks dragged from a list can be dropped on a tab: plain drop moves, Ctrl+drop also keeps them where they were.
       onDragOver={(e) => {
@@ -47,29 +61,23 @@ function SortableTab({ tab, selected, playing }: { tab: Tab; selected: boolean; 
           (ok) => ok && announceMove(payload.trackIds.length, text(tab.name, lang), mode)
         )
       }}
-      className={cx(
-        dropping && 'ring-2 ring-gold bg-gold/15 text-text',
-        'group relative flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors',
-        selected ? 'bg-panel-2 text-text' : 'text-muted hover:bg-panel-2/60 hover:text-text',
+      className={cn(
+        'h-8 gap-2 px-3.5 text-[0.8125rem] text-muted-foreground hover:text-foreground',
+        selected && 'bg-secondary text-foreground shadow-xs hover:bg-secondary dark:hover:bg-secondary',
+        dropping && 'bg-primary/15 text-primary ring-2 ring-primary',
         isDragging && 'z-10 opacity-80 shadow-lg',
         tab.hidden && 'opacity-50'
       )}
     >
-      <Icon className="size-4" style={{ color: tab.color }} />
+      {showIcon && <TabIcon weight={selected ? 'fill' : undefined} />}
       <span>{text(tab.name, lang)}</span>
-      {tab.hidden && <EyeOff className="size-3.5" />}
-      {playing && (
-        <span className={cx('eq ml-1', paused && 'paused')} aria-label="playing">
-          <span />
-          <span />
-          <span />
-        </span>
-      )}
-      {selected && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full" style={{ background: tab.color }} />}
-    </button>
+      {tab.hidden && <EyeSlashIcon className="size-3.5" />}
+      {playing && <Equalizer paused={paused} className="ml-0.5" />}
+    </Button>
   )
 }
 
+/** Horizontal, scrollable row of tab chips. Drag to reorder; drop tracks onto a chip to move them there. */
 export function TabBar() {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
@@ -82,6 +90,7 @@ export function TabBar() {
 
   const visible = library.tabs.filter((tab) => showHidden || !tab.hidden)
   const ids = visible.map((tab) => tab.id)
+  const hiddenCount = library.tabs.filter((tab) => tab.hidden).length
 
   const onDragEnd = (event: DragEndEvent): void => {
     const { active, over } = event
@@ -95,27 +104,33 @@ export function TabBar() {
   }
 
   return (
-    <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-panel px-3">
-      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden py-1">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
-            {visible.map((tab) => (
-              <SortableTab key={tab.id} tab={tab} selected={tab.id === selectedTabId} playing={tab.id === activeTabId} />
-            ))}
-          </SortableContext>
-        </DndContext>
-      </div>
-      <IconButton icon={Plus} label={t('tabs.new')} onClick={() => openDialog({ type: 'tab', tabId: null })} />
-      <Menu
-        trigger={<IconButton icon={Ellipsis} label={t('common.more')} />}
-        items={[
-          {
-            label: showHidden ? t('tabs.hideHidden') : t('tabs.showHidden'),
-            icon: EyeOff,
-            onSelect: () => setShowHidden(!showHidden)
-          }
-        ]}
-      />
+    <div className="flex shrink-0 items-center gap-1 px-3 pb-2">
+      <ScrollArea className="min-w-0 flex-1">
+        <div className="flex w-max items-center gap-1 py-1">
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
+              {visible.map((tab) => (
+                <SortableTab key={tab.id} tab={tab} selected={tab.id === selectedTabId} playing={tab.id === activeTabId} />
+              ))}
+            </SortableContext>
+          </DndContext>
+        </div>
+        <ScrollBar orientation="horizontal" className="h-1.5" />
+      </ScrollArea>
+      <IconButton icon={PlusIcon} size="icon-sm" label={t('tabs.new')} onClick={() => openDialog({ type: 'tab', tabId: null })} />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" className="rounded-full" aria-label={t('common.more')}>
+            <DotsThreeIcon weight="bold" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuCheckboxItem checked={showHidden} disabled={hiddenCount === 0 && !showHidden} onCheckedChange={(v) => setShowHidden(v === true)}>
+            {t('tabs.showHidden')}
+            {hiddenCount > 0 && <span className="ml-auto text-xs text-muted-foreground">{hiddenCount}</span>}
+          </DropdownMenuCheckboxItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

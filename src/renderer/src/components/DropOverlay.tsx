@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Upload } from 'lucide-react'
+import { UploadSimpleIcon } from '@phosphor-icons/react'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@renderer/components/ui/empty'
 import { useStore } from '../lib/store'
 
 /** Dropping files or folders anywhere on the window opens the import dialog for the selected tab. */
@@ -48,11 +49,16 @@ export function DropOverlay() {
 
   if (!active) return null
   return (
-    <div className="pointer-events-none fixed inset-0 z-[70] flex items-center justify-center bg-bg/80">
-      <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-gold px-16 py-12 text-gold">
-        <Upload className="size-10" />
-        <p className="text-lg font-semibold">{t('import.dropHere')}</p>
-      </div>
+    <div className="pointer-events-none fixed inset-0 z-[70] flex items-center justify-center bg-background/70 p-8 backdrop-blur-md animate-in fade-in-0">
+      <Empty className="max-w-md rounded-4xl border-2 border-dashed border-primary bg-card/80 p-12">
+        <EmptyHeader>
+          <EmptyMedia variant="icon" className="size-14 rounded-2xl bg-primary/15 text-primary">
+            <UploadSimpleIcon className="size-7" />
+          </EmptyMedia>
+          <EmptyTitle className="text-lg">{t('import.dropHere')}</EmptyTitle>
+          <EmptyDescription>{t('import.formats')}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     </div>
   )
 }

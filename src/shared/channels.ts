@@ -51,7 +51,11 @@ export const INVOKE_CHANNELS = [
   'playback.triggerSfx',
   'playback.setVolume',
   'settings.get',
-  'settings.update'
+  'settings.update',
+  'library.location',
+  'library.pickNewLocation',
+  'library.moveTo',
+  'library.resetLocation'
 ] as const
 
-export const EVENT_CHANNELS = ['state', 'library', 'toast', 'import.progress', 'hotkey', 'import.open'] as const
+export const EVENT_CHANNELS = ['state', 'library', 'toast', 'import.progress', 'hotkey', 'import.open', 'library.moveProgress'] as const

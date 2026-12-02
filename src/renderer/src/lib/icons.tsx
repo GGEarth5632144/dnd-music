@@ -1,49 +1,49 @@
 import {
-  Beer,
-  Castle,
-  Coins,
-  Crown,
-  Flame,
-  Ghost,
-  Map,
-  Moon,
-  Mountain,
-  Music,
-  Shield,
-  Skull,
-  Sparkles,
-  Store,
-  Swords,
-  Tent,
-  TreePine,
-  Waves,
-  type LucideIcon
-} from 'lucide-react'
+  BeerSteinIcon,
+  CastleTurretIcon,
+  CoinsIcon,
+  CrownIcon,
+  FlameIcon,
+  GhostIcon,
+  MapTrifoldIcon,
+  MoonIcon,
+  MountainsIcon,
+  MusicNotesIcon,
+  ShieldIcon,
+  SkullIcon,
+  SparkleIcon,
+  StorefrontIcon,
+  SwordIcon,
+  TentIcon,
+  TreeEvergreenIcon,
+  WavesIcon,
+  type Icon
+} from '@phosphor-icons/react'
 import { TAB_ICONS, type TabIcon } from '@shared/types'
 
-const ICONS: Record<TabIcon, LucideIcon> = {
-  castle: Castle,
-  store: Store,
-  beer: Beer,
-  tree: TreePine,
-  skull: Skull,
-  swords: Swords,
-  crown: Crown,
-  ghost: Ghost,
-  tent: Tent,
-  music: Music,
-  mountain: Mountain,
-  waves: Waves,
-  flame: Flame,
-  moon: Moon,
-  shield: Shield,
-  map: Map,
-  sparkles: Sparkles,
-  coins: Coins
+const ICONS: Record<TabIcon, Icon> = {
+  castle: CastleTurretIcon,
+  store: StorefrontIcon,
+  beer: BeerSteinIcon,
+  tree: TreeEvergreenIcon,
+  skull: SkullIcon,
+  swords: SwordIcon,
+  crown: CrownIcon,
+  ghost: GhostIcon,
+  tent: TentIcon,
+  music: MusicNotesIcon,
+  mountain: MountainsIcon,
+  waves: WavesIcon,
+  flame: FlameIcon,
+  moon: MoonIcon,
+  shield: ShieldIcon,
+  map: MapTrifoldIcon,
+  sparkles: SparkleIcon,
+  coins: CoinsIcon
 }
 
-export function tabIcon(name: string): LucideIcon {
-  return (TAB_ICONS as readonly string[]).includes(name) ? ICONS[name as TabIcon] : Music
+export function tabIcon(name: string): Icon {
+  return (TAB_ICONS as readonly string[]).includes(name) ? ICONS[name as TabIcon] : MusicNotesIcon
 }
 
 export const TAB_ICON_LIST = TAB_ICONS.map((name) => ({ name, Icon: ICONS[name] }))

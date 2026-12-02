@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import {
+  AppearanceSchema,
   BUSES,
+  HotkeysSchema,
   LANGUAGES,
+  LayoutSchema,
+  PlaybackSettingsSchema,
   PLAYBACK_MODES,
   QUICK_SLOTS,
   SFX_CATEGORIES,
@@ -9,6 +13,8 @@ import {
   type AppState,
   type BotInfo,
   type ImportResult,
+  type LibraryLocation,
+  type LibraryMoveProgress,
   type LibraryView,
   type PackCredit,
   type ScanResult,
@@ -137,8 +143,17 @@ export const ipcSchemas = {
     dmRoleIds: z.array(id).max(50).optional(),
     globalHotkeys: z.boolean().optional(),
     launchAtLogin: z.boolean().optional(),
-    previewDeviceId: z.string().max(200).optional()
-  })
+    previewDeviceId: z.string().max(200).optional(),
+    appearance: AppearanceSchema.optional(),
+    layout: LayoutSchema.optional(),
+    playback: PlaybackSettingsSchema.optional(),
+    hotkeys: HotkeysSchema.optional()
+  }),
+
+  'library.location': z.undefined(),
+  'library.pickNewLocation': z.undefined(),
+  'library.moveTo': z.object({ path: z.string().min(3).max(500) }),
+  'library.resetLocation': z.undefined()
 } as const
 
 export type IpcChannel = keyof typeof ipcSchemas
@@ -195,6 +210,12 @@ export interface IpcOutputs {
   'playback.setVolume': void
   'settings.get': Settings
   'settings.update': Settings
+  'library.location': LibraryLocation
+  /** Folder the DM picked (empty when cancelled) with its free space, before anything is moved. */
+  'library.pickNewLocation': { path: string; freeBytes: number | null } | null
+  /** Resolves when the copy is verified; the app then restarts on its own. */
+  'library.moveTo': void
+  'library.resetLocation': void
 }
 
 export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; params?: Record<string, string | number> } }
@@ -208,5 +229,6 @@ export interface IpcEvents {
   hotkey: { action: 'sfx'; slot: number }
   /** Ask the UI to open the import review for these paths (tray menu "Add a music folder"). */
   'import.open': { paths: string[] }
+  'library.moveProgress': LibraryMoveProgress
 }
 export type IpcEventName = keyof IpcEvents

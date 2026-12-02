@@ -1,10 +1,10 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, Menu, Tray, nativeImage, shell } from 'electron'
-import type { Language } from '@shared/types'
+import { app, BrowserWindow, Menu, Tray, nativeImage, nativeTheme, shell } from 'electron'
+import type { Appearance, Language } from '@shared/types'
 import { logger } from './logger'
 
 const NORMAL = { width: 1280, height: 820, minWidth: 960, minHeight: 620 }
-const COMPACT = { width: 460, height: 680, minWidth: 400, minHeight: 480 }
+const COMPACT = { width: 480, height: 720, minWidth: 420, minHeight: 520 }
 
 const EXTERNAL_HOSTS = ['discord.com', 'github.com', 'support.discord.com', 'opengameart.org', 'freesound.org', 'incompetech.com', 'creativecommons.org', 'ffmpeg.org']
 
@@ -28,13 +28,41 @@ export function openExternalSafe(raw: string): boolean {
   }
 }
 
-export function createMainWindow(compact: boolean, alwaysOnTop: boolean): BrowserWindow {
+/** Must match --background in the renderer's styles.css. */
+const WINDOW_COLORS = {
+  dark: { background: '#000000', symbols: '#f5f5f7' },
+  light: { background: '#f5f5f7', symbols: '#1d1d1f' }
+}
+/** Height of the renderer's top bar at 100% scale (h-12 = 3rem). */
+const TITLE_BAR_HEIGHT = 48
+
+function windowColors(theme: Appearance['theme']): (typeof WINDOW_COLORS)['dark'] {
+  nativeTheme.themeSource = theme
+  return nativeTheme.shouldUseDarkColors ? WINDOW_COLORS.dark : WINDOW_COLORS.light
+}
+
+/** Keeps the native window buttons (minimise, maximise, close) in the app's colours and top-bar height. */
+export function applyTitleBar(win: BrowserWindow, appearance: Appearance): void {
+  const colors = windowColors(appearance.theme)
+  win.setBackgroundColor(colors.background)
+  try {
+    win.setTitleBarOverlay({ color: colors.background, symbolColor: colors.symbols, height: Math.round(TITLE_BAR_HEIGHT * appearance.scale) })
+  } catch (error) {
+    logger.warn('Could not update the title bar overlay', error)
+  }
+}
+
+export function createMainWindow(compact: boolean, alwaysOnTop: boolean, appearance: Appearance): BrowserWindow {
   const size = compact ? COMPACT : NORMAL
+  const colors = windowColors(appearance.theme)
   const win = new BrowserWindow({
     ...size,
     show: false,
     title: 'DND Music',
-    backgroundColor: '#100f1a',
+    backgroundColor: colors.background,
+    // The app draws its own top bar; Windows keeps only its three buttons on top of it.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: colors.background, symbolColor: colors.symbols, height: Math.round(TITLE_BAR_HEIGHT * appearance.scale) },
     autoHideMenuBar: true,
     icon: iconPath(),
     alwaysOnTop,
@@ -94,7 +122,13 @@ export class AppTray {
     this.tray.on('click', handlers.show)
   }
 
+  /** State pushes can still arrive while the app shuts down; a destroyed tray must ignore them, not throw. */
+  private get alive(): boolean {
+    return !this.tray.isDestroyed()
+  }
+
   update(language: Language, inVoice: boolean): void {
+    if (!this.alive) return
     const text = TRAY_TEXT[language]
     this.tray.setToolTip(text.tooltip)
     this.tray.setContextMenu(
@@ -109,10 +143,10 @@ export class AppTray {
   }
 
   notify(title: string, content: string): void {
-    this.tray.displayBalloon({ title, content, iconType: 'info' })
+    if (this.alive) this.tray.displayBalloon({ title, content, iconType: 'info' })
   }
 
   destroy(): void {
-    this.tray.destroy()
+    if (this.alive) this.tray.destroy()
   }
 }

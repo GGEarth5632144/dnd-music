@@ -1,19 +1,44 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowRightLeft, Eye, EyeOff, Headphones, Library, Pencil, Search, Trash, Upload, X } from 'lucide-react'
-import { TRACK_KINDS, type TrackKind } from '@shared/types'
+import { cn } from 'cn'
+import {
+  ArrowsLeftRightIcon,
+  BooksIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  HeadphonesIcon,
+  MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  TagIcon,
+  TrashIcon,
+  UploadSimpleIcon,
+  XIcon
+} from '@phosphor-icons/react'
+import { TRACK_KINDS, type Track, type TrackKind } from '@shared/types'
+import { Badge } from '@renderer/components/ui/badge'
+import { Button } from '@renderer/components/ui/button'
+import { Checkbox } from '@renderer/components/ui/checkbox'
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@renderer/components/ui/context-menu'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@renderer/components/ui/empty'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@renderer/components/ui/input-group'
+import { Label } from '@renderer/components/ui/label'
+import { ScrollArea } from '@renderer/components/ui/scroll-area'
+import { Switch } from '@renderer/components/ui/switch'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@renderer/components/ui/table'
+import { ToggleGroup, ToggleGroupItem } from '@renderer/components/ui/toggle-group'
 import { call } from '../lib/api'
-import { cx, formatDuration, text } from '../lib/format'
+import { formatDuration, text } from '../lib/format'
 import { togglePreview } from '../lib/preview'
 import { attempt, succeeded, useStore } from '../lib/store'
+import { ContextActions, IconButton, PageTitle, type MenuAction } from '../components/common'
 import { confirmDeleteTrack } from '../components/TrackRow'
-import { Button, EmptyState, IconButton, Toggle, inputClass } from '../components/ui'
 
 export function LibraryPage() {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
   const lang = useStore((s) => s.app!.language)
   const previewTrackId = useStore((s) => s.previewTrackId)
+  const showTags = useStore((s) => s.settings!.layout.showTags)
   const openDialog = useStore((s) => s.openDialog)
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<TrackKind | 'all'>('all')
@@ -36,6 +61,7 @@ export function LibraryPage() {
       (kind === 'all' || track.kind === kind) &&
       (!q || track.title.toLowerCase().includes(q) || track.tags.some((tag) => tag.toLowerCase().includes(q)))
   )
+  const hiddenCount = library.tracks.filter((track) => track.hidden).length
 
   // Selection only counts rows that are still visible with the current filters.
   const selectedRows = rows.filter((r) => selected.has(r.id))
@@ -48,142 +74,214 @@ export function LibraryPage() {
       return next
     })
 
+  const actions = (track: Track): MenuAction[] => [
+    { label: t('common.preview'), icon: HeadphonesIcon, onSelect: () => void togglePreview(track.id) },
+    { label: t('common.edit'), icon: PencilSimpleIcon, onSelect: () => openDialog({ type: 'track', trackId: track.id }) },
+    ...(track.kind !== 'sfx'
+      ? [{ label: t('move.menu'), icon: ArrowsLeftRightIcon, onSelect: () => openDialog({ type: 'move', trackIds: [track.id], fromTabId: null }) }]
+      : []),
+    {
+      label: track.hidden ? t('common.unhide') : t('common.hide'),
+      icon: track.hidden ? EyeIcon : EyeSlashIcon,
+      separator: true,
+      onSelect: () => void attempt(call('library.setTrackHidden', { id: track.id, hidden: !track.hidden }))
+    },
+    ...(track.source === 'user'
+      ? [{ label: t('common.delete'), icon: TrashIcon, destructive: true, onSelect: () => confirmDeleteTrack(track, t) }]
+      : [])
+  ]
+
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex flex-wrap items-center gap-3 border-b border-line bg-panel px-5 py-3">
-        <div className="relative w-72">
-          <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted" />
-          <input className={`${inputClass} pl-9`} placeholder={t('common.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-        <div className="flex gap-1">
+    <div className="flex h-full flex-col gap-4 px-6 pt-3 pb-4">
+      <PageTitle
+        title={t('nav.library')}
+        subtitle={t('tracks.count', { count: rows.length })}
+        actions={
+          <Button onClick={() => openDialog({ type: 'import', paths: [], kind: kind === 'all' ? 'music' : kind, tabId: null })}>
+            <UploadSimpleIcon data-icon="inline-start" />
+            {t('common.import')}
+          </Button>
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <InputGroup className="h-9 w-72 rounded-full">
+          <InputGroupAddon>
+            <MagnifyingGlassIcon />
+          </InputGroupAddon>
+          <InputGroupInput placeholder={t('common.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        </InputGroup>
+        <ToggleGroup type="single" spacing={0} value={kind} onValueChange={(v) => v && setKind(v as TrackKind | 'all')} className="rounded-full bg-muted p-[3px]">
           {(['all', ...TRACK_KINDS] as const).map((k) => (
-            <button
+            <ToggleGroupItem
               key={k}
-              type="button"
-              onClick={() => setKind(k)}
-              className={cx(
-                'rounded-full px-3 py-1.5 text-xs',
-                kind === k ? 'bg-gold text-ink' : 'bg-panel-2 text-muted hover:text-text'
-              )}
+              value={k}
+              className="h-7 rounded-full! px-3.5 text-xs text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-foreground/20"
             >
               {k === 'all' ? t('tracks.all') : t(`tracks.kinds.${k}`)}
-            </button>
+            </ToggleGroupItem>
           ))}
+        </ToggleGroup>
+        <div className="ml-auto flex items-center gap-2">
+          <Switch id="library-show-hidden" size="sm" checked={showHidden} onCheckedChange={setShowHidden} />
+          <Label htmlFor="library-show-hidden" className="text-[0.8125rem] font-normal text-muted-foreground">
+            {t('tracks.showHidden')}
+            {hiddenCount > 0 && ` (${hiddenCount})`}
+          </Label>
         </div>
-        <div className="w-56">
-          <Toggle checked={showHidden} onChange={setShowHidden} label={t('tracks.showHidden')} />
-        </div>
-        <span className="text-xs text-muted">{t('tracks.count', { count: rows.length })}</span>
-        <Button
-          variant="primary"
-          icon={Upload}
-          className="ml-auto"
-          onClick={() => openDialog({ type: 'import', paths: [], kind: kind === 'all' ? 'music' : kind, tabId: null })}
-        >
-          {t('common.import')}
-        </Button>
       </div>
+
       {selectedRows.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-gold/10 px-5 py-2 text-sm">
-          <span className="font-medium">{t('tracks.selected', { count: selectedRows.length })}</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-primary/10 px-3 py-2 text-sm animate-in fade-in-0 slide-in-from-top-1">
+          <span className="px-1 font-medium text-primary">{t('tracks.selected', { count: selectedRows.length })}</span>
           <Button
             data-testid="library-bulk-move"
-            icon={ArrowRightLeft}
-            className="py-1.5"
+            size="sm"
+            variant="secondary"
             disabled={selectedRows.every((r) => r.kind === 'sfx')}
-            onClick={() =>
-              openDialog({ type: 'move', trackIds: selectedRows.filter((r) => r.kind !== 'sfx').map((r) => r.id), fromTabId: null })
-            }
+            onClick={() => openDialog({ type: 'move', trackIds: selectedRows.filter((r) => r.kind !== 'sfx').map((r) => r.id), fromTabId: null })}
           >
+            <ArrowsLeftRightIcon data-icon="inline-start" />
             {t('tracks.bulkMove')}
           </Button>
-          <input
-            className="w-56 rounded-lg border border-line bg-bg px-3 py-1.5 text-sm text-text placeholder:text-muted/60 focus:border-gold focus:outline-none"
-            placeholder={t('tracks.bulkTagPlaceholder')}
-            value={bulkTag}
-            onChange={(e) => setBulkTag(e.target.value)}
-            onKeyDown={(e) => {
-              const tag = bulkTag.trim().slice(0, 40)
-              if (e.key === 'Enter' && tag) {
-                void succeeded(call('library.tagTracks', { trackIds: selectedRows.map((r) => r.id), add: [tag], remove: [] }))
-                setBulkTag('')
-              }
-            }}
-          />
-          <Button icon={X} variant="ghost" className="ml-auto py-1.5" onClick={() => setSelected(new Set())}>
+          <InputGroup className="h-8 w-60 bg-background/60">
+            <InputGroupAddon>
+              <TagIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              className="text-[0.8125rem]"
+              placeholder={t('tracks.bulkTagPlaceholder')}
+              value={bulkTag}
+              onChange={(e) => setBulkTag(e.target.value)}
+              onKeyDown={(e) => {
+                const tag = bulkTag.trim().slice(0, 40)
+                if (e.key === 'Enter' && tag) {
+                  void succeeded(call('library.tagTracks', { trackIds: selectedRows.map((r) => r.id), add: [tag], remove: [] }))
+                  setBulkTag('')
+                }
+              }}
+            />
+          </InputGroup>
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>
+            <XIcon data-icon="inline-start" />
             {t('tracks.clearSelection')}
           </Button>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+
+      <div className="min-h-0 flex-1 overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/5">
         {rows.length === 0 ? (
-          <EmptyState icon={Library} title={t('tracks.empty')} hint={t('tabs.emptyHint')} />
+          <Empty className="h-full">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <BooksIcon />
+              </EmptyMedia>
+              <EmptyTitle>{t('tracks.empty')}</EmptyTitle>
+              <EmptyDescription>{t('tabs.emptyHint')}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button onClick={() => openDialog({ type: 'import', paths: [], kind: 'music', tabId: null })}>
+                <UploadSimpleIcon data-icon="inline-start" />
+                {t('common.import')}
+              </Button>
+            </EmptyContent>
+          </Empty>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-bg text-left text-xs text-muted">
-              <tr>
-                <th className="w-10 py-2 pl-5">
-                  <input
-                    type="checkbox"
-                    data-testid="library-select-all"
-                    aria-label={t('import.selectAll')}
-                    checked={allShownSelected}
-                    onChange={() => setSelected(allShownSelected ? new Set() : new Set(rows.map((r) => r.id)))}
-                  />
-                </th>
-                <th className="px-3 py-2 font-medium">{t('tracks.title')}</th>
-                <th className="px-3 py-2 font-medium">{t('tracks.kind')}</th>
-                <th className="px-3 py-2 font-medium">{t('tracks.duration')}</th>
-                <th className="px-3 py-2 font-medium">{t('tracks.tabs')}</th>
-                <th className="px-3 py-2 font-medium">{t('tracks.source')}</th>
-                <th className="px-5 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((track) => (
-                <tr key={track.id} className={cx('border-t border-line/60 hover:bg-panel', track.hidden && 'opacity-50')}>
-                  <td className="w-10 py-2 pl-5">
-                    <input type="checkbox" aria-label={track.title} checked={selected.has(track.id)} onChange={() => toggle(track.id)} />
-                  </td>
-                  <td className="max-w-80 px-3 py-2" title={track.title}>
-                    <div className="truncate">{track.title}</div>
-                    {track.tags.length > 0 && <div className="truncate text-[11px] text-muted">{track.tags.join(' · ')}</div>}
-                  </td>
-                  <td className="px-3 py-2 text-muted">{t(`tracks.kinds.${track.kind}`)}</td>
-                  <td className="px-3 py-2 text-muted tabular-nums">{formatDuration(track.durationMs)}</td>
-                  <td className="max-w-64 truncate px-3 py-2 text-xs text-muted">{(tabsByTrack.get(track.id) ?? []).join(', ')}</td>
-                  <td className="px-3 py-2 text-xs text-muted">{t(`tracks.sources.${track.source}`)}</td>
-                  <td className="px-5 py-1">
-                    <div className="flex justify-end gap-1">
-                      <IconButton
-                        icon={Headphones}
-                        size="sm"
-                        label={t('common.preview')}
-                        active={previewTrackId === track.id}
-                        onClick={() => void togglePreview(track.id)}
-                      />
-                      <IconButton icon={Pencil} size="sm" label={t('common.edit')} onClick={() => openDialog({ type: 'track', trackId: track.id })} />
-                      <IconButton
-                        icon={track.hidden ? Eye : EyeOff}
-                        size="sm"
-                        label={track.hidden ? t('common.unhide') : t('common.hide')}
-                        onClick={() => void attempt(call('library.setTrackHidden', { id: track.id, hidden: !track.hidden }))}
-                      />
-                      {track.source === 'user' && (
-                        <IconButton
-                          icon={Trash}
-                          size="sm"
-                          label={t('common.delete')}
-                          className="hover:text-danger"
-                          onClick={() => confirmDeleteTrack(track, t)}
-                        />
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ScrollArea className="h-full">
+            <Table className="table-fixed">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-12 pl-5">
+                    <Checkbox
+                      data-testid="library-select-all"
+                      aria-label={t('import.selectAll')}
+                      checked={allShownSelected ? true : selectedRows.length > 0 ? 'indeterminate' : false}
+                      onCheckedChange={() => setSelected(allShownSelected ? new Set() : new Set(rows.map((r) => r.id)))}
+                    />
+                  </TableHead>
+                  <TableHead>{t('tracks.title')}</TableHead>
+                  <TableHead className="w-28">{t('tracks.kind')}</TableHead>
+                  <TableHead className="w-20 text-right">{t('tracks.duration')}</TableHead>
+                  <TableHead className="w-[24%]">{t('tracks.tabs')}</TableHead>
+                  <TableHead className="w-28">{t('tracks.source')}</TableHead>
+                  <TableHead className="w-36" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((track) => {
+                  const isSelected = selected.has(track.id)
+                  const items = actions(track)
+                  return (
+                    <ContextMenu key={track.id}>
+                      <ContextMenuTrigger asChild>
+                        <TableRow
+                          data-state={isSelected ? 'selected' : undefined}
+                          onDoubleClick={() => openDialog({ type: 'track', trackId: track.id })}
+                          className={cn('group/row', track.hidden && 'opacity-50')}
+                        >
+                          <TableCell className="pl-5">
+                            <Checkbox aria-label={track.title} checked={isSelected} onCheckedChange={() => toggle(track.id)} />
+                          </TableCell>
+                          <TableCell>
+                            <div className="truncate">{track.title}</div>
+                            {showTags && track.tags.length > 0 && (
+                              <div className="truncate text-[0.6875rem] text-muted-foreground">{track.tags.join(' · ')}</div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="secondary" className="font-normal">
+                              {t(`tracks.kinds.${track.kind}`)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right text-muted-foreground tabular-nums">{formatDuration(track.durationMs)}</TableCell>
+                          <TableCell className="truncate text-xs text-muted-foreground">{(tabsByTrack.get(track.id) ?? []).join(', ')}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{t(`tracks.sources.${track.source}`)}</TableCell>
+                          <TableCell className="pr-4">
+                            <div className="flex justify-end gap-0.5">
+                              <IconButton
+                                icon={HeadphonesIcon}
+                                size="icon-sm"
+                                label={previewTrackId === track.id ? t('common.stopPreview') : t('common.preview')}
+                                active={previewTrackId === track.id}
+                                className={cn(previewTrackId !== track.id && 'opacity-0 group-hover/row:opacity-100')}
+                                onClick={() => void togglePreview(track.id)}
+                              />
+                              <IconButton
+                                icon={PencilSimpleIcon}
+                                size="icon-sm"
+                                label={t('common.edit')}
+                                className="opacity-0 group-hover/row:opacity-100"
+                                onClick={() => openDialog({ type: 'track', trackId: track.id })}
+                              />
+                              <IconButton
+                                icon={track.hidden ? EyeIcon : EyeSlashIcon}
+                                size="icon-sm"
+                                label={track.hidden ? t('common.unhide') : t('common.hide')}
+                                className="opacity-0 group-hover/row:opacity-100"
+                                onClick={() => void attempt(call('library.setTrackHidden', { id: track.id, hidden: !track.hidden }))}
+                              />
+                              {track.source === 'user' && (
+                                <IconButton
+                                  icon={TrashIcon}
+                                  size="icon-sm"
+                                  label={t('common.delete')}
+                                  className="opacity-0 group-hover/row:opacity-100 hover:text-destructive"
+                                  onClick={() => confirmDeleteTrack(track, t)}
+                                />
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      </ContextMenuTrigger>
+                      <ContextMenuContent className="w-60">
+                        <ContextActions items={items} />
+                      </ContextMenuContent>
+                    </ContextMenu>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </ScrollArea>
         )}
       </div>
     </div>

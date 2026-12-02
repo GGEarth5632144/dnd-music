@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import type { IpcInput } from '@shared/ipc'
-import type { AppState, ImportProgress, LibraryView, Settings, Toast, TrackKind } from '@shared/types'
+import type { Appearance, AppState, Hotkeys, ImportProgress, Layout, LibraryView, PlaybackSettings, Settings, Toast, TrackKind } from '@shared/types'
 import { ApiError, call } from './api'
+import { showToast, type ToastAction } from './toast'
 
 export type View = 'console' | 'library' | 'settings' | 'licenses'
 
@@ -11,12 +12,7 @@ export type Dialog =
   | { type: 'track'; trackId: string }
   | { type: 'pad'; padId: string }
   | { type: 'move'; trackIds: string[]; fromTabId: string | null }
-  | { type: 'confirm'; message: string; danger?: boolean; onConfirm: () => void | Promise<void> }
-
-export interface ToastItem extends Toast {
-  id: number
-  action?: { label: string; run: () => void }
-}
+  | { type: 'confirm'; message: string; danger?: boolean; confirmLabel?: string; onConfirm: () => void | Promise<void> }
 
 interface Store {
   app: AppState | null
@@ -27,7 +23,6 @@ interface Store {
   showHiddenTabs: boolean
   search: string
   dialog: Dialog | null
-  toasts: ToastItem[]
   importProgress: ImportProgress | null
   previewTrackId: string | null
   setupOpen: boolean
@@ -41,13 +36,10 @@ interface Store {
   setSearch: (value: string) => void
   openDialog: (dialog: Dialog) => void
   closeDialog: () => void
-  pushToast: (toast: Toast, action?: ToastItem['action']) => void
-  dismissToast: (id: number) => void
+  pushToast: (toast: Toast, action?: ToastAction) => void
   setImportProgress: (progress: ImportProgress | null) => void
   setPreviewTrackId: (id: string | null) => void
 }
-
-let toastSeq = 0
 
 export const useStore = create<Store>((set) => ({
   app: null,
@@ -58,7 +50,6 @@ export const useStore = create<Store>((set) => ({
   showHiddenTabs: false,
   search: '',
   dialog: null,
-  toasts: [],
   importProgress: null,
   previewTrackId: null,
   setupOpen: false,
@@ -72,12 +63,7 @@ export const useStore = create<Store>((set) => ({
   setSearch: (search) => set({ search }),
   openDialog: (dialog) => set({ dialog }),
   closeDialog: () => set({ dialog: null }),
-  pushToast: (toast, action) => {
-    const id = ++toastSeq
-    set((s) => ({ toasts: [...s.toasts.slice(-3), { ...toast, id, action }] }))
-    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), action ? 8000 : 5000)
-  },
-  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  pushToast: (toast, action) => showToast(toast, action),
   setImportProgress: (importProgress) => set({ importProgress }),
   setPreviewTrackId: (previewTrackId) => set({ previewTrackId })
 }))
@@ -89,7 +75,7 @@ export async function attempt<T>(promise: Promise<T>): Promise<T | undefined> {
   } catch (error) {
     const code = error instanceof ApiError ? error.code : 'generic'
     const params = error instanceof ApiError ? error.params : undefined
-    useStore.getState().pushToast({ level: 'error', code, params })
+    showToast({ level: 'error', code, params })
     return undefined
   }
 }
@@ -120,4 +106,18 @@ export async function refreshSettings(): Promise<void> {
 export async function updateSettings(patch: IpcInput<'settings.update'>): Promise<void> {
   const settings = await attempt(call('settings.update', patch))
   if (settings) useStore.getState().setSettings(settings)
+}
+
+type Group = { appearance: Appearance; layout: Layout; playback: PlaybackSettings; hotkeys: Hotkeys }
+
+/**
+ * Changes part of one settings group (appearance, layout, playback, hotkeys). The new values show at once
+ * (optimistic) so sliders and pickers feel instant, then the main process confirms and persists them.
+ */
+export function patchGroup<K extends keyof Group>(group: K, patch: Partial<Group[K]>): void {
+  const { settings, setSettings } = useStore.getState()
+  if (!settings) return
+  const next = { ...settings[group], ...patch } as Group[K]
+  setSettings({ ...settings, [group]: next })
+  void updateSettings({ [group]: next } as IpcInput<'settings.update'>)
 }

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { LoaderCircle } from 'lucide-react'
+import { IconContext } from '@phosphor-icons/react'
+import { Spinner } from '@renderer/components/ui/spinner'
+import { Toaster } from '@renderer/components/ui/sonner'
+import { TooltipProvider } from '@renderer/components/ui/tooltip'
 import { call, subscribe } from './lib/api'
+import { useAppearance } from './lib/appearance'
 import i18n from './lib/i18n'
 import { attempt, useStore } from './lib/store'
 import { TopBar } from './components/TopBar'
-import { Toasts } from './components/Toasts'
 import { Dialogs } from './components/Dialogs'
 import { DropOverlay } from './components/DropOverlay'
 import { CompactConsole } from './components/CompactConsole'
@@ -22,7 +24,6 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 export function App() {
-  const { t } = useTranslation()
   const app = useStore((s) => s.app)
   const library = useStore((s) => s.library)
   const settings = useStore((s) => s.settings)
@@ -32,6 +33,7 @@ export function App() {
   const autoOpened = useRef(false)
   const [gateDone, setGateDone] = useState(false)
   const finishGate = useCallback(() => setGateDone(true), [])
+  const theme = useAppearance(settings?.appearance)
 
   useEffect(() => {
     const { setApp, setLibrary, setSettings, pushToast, setImportProgress } = useStore.getState()
@@ -70,11 +72,12 @@ export function App() {
     if (wizardOpen || !gateDone) return
     const onKey = (e: KeyboardEvent): void => {
       const state = useStore.getState()
+      const keys = state.settings?.hotkeys
       if (state.dialog || isTyping(e.target) || e.ctrlKey || e.altKey || e.metaKey) return
-      if (/^[1-9]$/.test(e.key)) {
+      if (keys?.numberKeys !== false && /^[1-9]$/.test(e.key)) {
         const pad = state.library?.sfxPads.find((p) => p.slot === Number(e.key) && !p.hidden)
         if (pad) void attempt(call('playback.triggerSfx', { padId: pad.id }))
-      } else if (e.key === ' ') {
+      } else if (keys?.spaceToPause !== false && e.key === ' ' && !(e.target as HTMLElement | null)?.closest('button,[role="button"]')) {
         e.preventDefault()
         void attempt(call(state.app?.playback.paused ? 'playback.resume' : 'playback.pause'))
       } else if (e.key === 'Escape' && e.shiftKey) {
@@ -85,50 +88,44 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [wizardOpen, gateDone])
 
+  const toaster = <Toaster theme={theme} position="bottom-right" offset={{ bottom: 104, right: 20 }} />
+
   if (!app || !library || !settings) {
     return (
-      <div className="flex h-full items-center justify-center text-muted">
-        <LoaderCircle className="size-6 animate-spin" />
+      <div className="app-drag flex h-full items-center justify-center text-muted-foreground">
+        <Spinner className="size-6" />
       </div>
     )
   }
 
-  if (!gateDone) {
-    return (
-      <>
-        <UpdateGate onDone={finishGate} />
-        <Toasts />
-      </>
-    )
-  }
-
-  if (wizardOpen) {
-    return (
-      <>
-        <Setup onDone={() => setWizardOpen(false)} />
-        <Toasts />
-      </>
-    )
-  }
-
   return (
-    <div className="flex h-full flex-col" aria-label={t('nav.console')}>
-      {settings.compact ? (
-        <CompactConsole />
-      ) : (
-        <>
-          <TopBar />
-          <div className="min-h-0 flex-1">
-            {view === 'console' && <Console />}
-            {view === 'library' && <LibraryPage />}
-            {view === 'settings' && <SettingsPage onChangeToken={() => setWizardOpen(true)} />}
-            {view === 'licenses' && <LicensesPage />}
+    <IconContext.Provider value={{ weight: settings.appearance.iconWeight }}>
+      <TooltipProvider delayDuration={500} skipDelayDuration={200}>
+        {!gateDone ? (
+          <UpdateGate onDone={finishGate} />
+        ) : wizardOpen ? (
+          <Setup onDone={() => setWizardOpen(false)} />
+        ) : (
+          <div className="flex h-full flex-col">
+            {settings.compact ? (
+              <CompactConsole />
+            ) : (
+              <>
+                <TopBar />
+                <main className="min-h-0 flex-1">
+                  {view === 'console' && <Console />}
+                  {view === 'library' && <LibraryPage />}
+                  {view === 'settings' && <SettingsPage onChangeToken={() => setWizardOpen(true)} />}
+                  {view === 'licenses' && <LicensesPage />}
+                </main>
+              </>
+            )}
+            <Dialogs />
+            <DropOverlay />
           </div>
-        </>
-      )}
-      <Dialogs />
-      <DropOverlay />
-      <Toasts />
-    </div>
+        )}
+        {toaster}
+      </TooltipProvider>
+    </IconContext.Provider>
   )
 }

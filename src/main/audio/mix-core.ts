@@ -82,16 +82,22 @@ export class Layer {
   }
 }
 
+/** Ducking dips fast (about 80 ms) and recovers slowly (about half a second), so it never pumps. */
+const DUCK_ATTACK_PER_FRAME = 0.25
+const DUCK_RELEASE_PER_FRAME = 0.03
+
 class SmoothedGain {
   constructor(
     public value: number,
-    public target: number = value
+    public target: number = value,
+    private readonly downRate = MAX_BUS_DELTA_PER_FRAME,
+    private readonly upRate = MAX_BUS_DELTA_PER_FRAME
   ) {}
 
   /** Fills `out` with a per-sample ramp from the current value toward the target. */
   fill(out: Float32Array): void {
     const start = this.value
-    const delta = Math.max(-MAX_BUS_DELTA_PER_FRAME, Math.min(MAX_BUS_DELTA_PER_FRAME, this.target - start))
+    const delta = Math.max(-this.downRate, Math.min(this.upRate, this.target - start))
     const end = start + delta
     if (delta === 0) {
       out.fill(start)
@@ -121,6 +127,9 @@ export class MixCore {
     sfx: new Float32Array(FRAME_SAMPLES)
   }
   private readonly buses: Record<Bus, SmoothedGain>
+  private readonly duck = new SmoothedGain(1, 1, DUCK_ATTACK_PER_FRAME, DUCK_RELEASE_PER_FRAME)
+  private readonly duckRamp = new Float32Array(FRAME_SAMPLES)
+  private duckGain = 1
   private limiterGain = 1
 
   constructor(
@@ -151,6 +160,11 @@ export class MixCore {
     this.buses[bus].target = Math.max(0, Math.min(1, value))
   }
 
+  /** Lowers music and ambience by `db` (negative) while any sound effect is playing; 0 turns ducking off. */
+  setDuck(db: number): void {
+    this.duckGain = Math.min(1, 10 ** (Math.min(0, db) / 20))
+  }
+
   /** Removes and destroys layers immediately (no fade, no end event). */
   removeWhere(predicate: (layer: Layer) => boolean): void {
     const keep: Layer[] = []
@@ -168,6 +182,15 @@ export class MixCore {
     acc.fill(0)
     for (const bus of Object.keys(this.buses) as Bus[]) this.buses[bus].fill(this.busRamps[bus])
     const master = this.busRamps.master
+    const sfxActive = this.layers.some((l) => l.bus === 'sfx' && !l.stopping && !l.source.finished)
+    this.duck.target = sfxActive ? this.duckGain : 1
+    this.duck.fill(this.duckRamp)
+    if (this.duck.value !== 1 || this.duckRamp[0] !== 1) {
+      for (let i = 0; i < FRAME_SAMPLES; i++) {
+        this.busRamps.music[i] = this.busRamps.music[i]! * this.duckRamp[i]!
+        this.busRamps.ambience[i] = this.busRamps.ambience[i]! * this.duckRamp[i]!
+      }
+    }
 
     const ended: [Layer, LayerEndReason][] = []
     for (const layer of this.layers) {

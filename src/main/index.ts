@@ -1,15 +1,16 @@
 import { writeFileSync } from 'node:fs'
-import { app, dialog, shell, type BrowserWindow } from 'electron'
+import { app, dialog, nativeTheme, shell, type BrowserWindow } from 'electron'
 import type { IpcEventName, IpcEvents } from '@shared/ipc'
-import { SUPPORTED_EXTENSIONS, type AppState, type Toast } from '@shared/types'
+import { SUPPORTED_EXTENSIONS, type AppState, type LibraryMoveProgress, type Toast } from '@shared/types'
 import { destroyAllSources } from './audio/ffmpeg-source'
 import { BotService } from './discord/bot'
 import { fetchBotInfo, inviteUrl } from './discord/rest'
 import { VoiceService } from './discord/voice'
-import { AppError } from './errors'
+import { AppError, isAppError } from './errors'
 import { registerGlobalHotkeys, unregisterGlobalHotkeys } from './hotkeys'
 import { registerIpc } from './ipc'
 import { Importer } from './library/importer'
+import { copyLibrary, freeBytes, measureLibrary, removeOldLibrary, samePath, targetFor, writeLibraryPointer } from './library/location'
 import { LibraryService } from './library/service'
 import { logger } from './logger'
 import { handleMediaProtocol, registerMediaScheme } from './media-protocol'
@@ -18,7 +19,7 @@ import { PlaybackController } from './playback'
 import { SettingsService } from './settings'
 import { clearToken, loadToken, normalizeToken, saveToken } from './token'
 import { checkOnStartup, initUpdater, installUpdateNow, startDownload } from './updater'
-import { AppTray, applyWindowMode, createMainWindow, openExternalSafe } from './window'
+import { AppTray, applyTitleBar, applyWindowMode, createMainWindow, openExternalSafe } from './window'
 
 registerMediaScheme()
 
@@ -108,25 +109,32 @@ function run(): void {
       pushLibrary()
     })
 
+    const safely = (label: string, action: () => void) => (): void => {
+      try {
+        action()
+      } catch (error) {
+        logger.warn(`Hotkey ${label} failed`, error)
+      }
+    }
     const applyHotkeys = (): void => {
-      const failed = registerGlobalHotkeys(settings.get().globalHotkeys, {
+      const current = settings.get()
+      const failed = registerGlobalHotkeys(current.globalHotkeys, current.hotkeys, {
         sfx: (slot) => {
           const pad = library.padForSlot(slot)
-          if (!pad) return
-          try {
-            playback.triggerSfx(pad.id)
-          } catch (error) {
-            logger.warn('Hotkey SFX failed', error)
-          }
+          if (pad) safely('sfx', () => playback.triggerSfx(pad.id))()
         },
-        togglePause: () => (playback.snapshot().paused ? playback.resume() : playback.pause()),
-        panic: () => playback.panic()
+        pause: safely('pause', () => (playback.snapshot().paused ? playback.resume() : playback.pause())),
+        panic: safely('panic', () => playback.panic()),
+        next: safely('next', () => playback.next()),
+        stop: safely('stop', () => playback.stop())
       })
       if (failed.length > 0) toast({ level: 'error', code: 'hotkeys.conflict', params: { keys: failed.join(', ') } })
     }
 
     settings.on('changed', (keys) => {
-      if (keys.includes('globalHotkeys')) applyHotkeys()
+      if (keys.includes('globalHotkeys') || keys.includes('hotkeys')) applyHotkeys()
+      if (keys.includes('playback')) playback.applySettings()
+      if (keys.includes('appearance') && win) applyTitleBar(win, settings.get().appearance)
       if (keys.includes('launchAtLogin') && app.isPackaged) {
         app.setLoginItemSettings({ openAtLogin: settings.get().launchAtLogin })
       }
@@ -252,11 +260,68 @@ function run(): void {
       'playback.setVolume': ({ bus, value }) => playback.setVolume(bus, value),
 
       'settings.get': () => settings.get(),
-      'settings.update': (patch) => settings.update(patch)
+      'settings.update': (patch) => settings.update(patch),
+
+      'library.location': async () => ({
+        path: paths.libraryRoot,
+        isDefault: samePath(paths.libraryRoot, defaultRoot),
+        ...(await measureLibrary(paths.libraryRoot)),
+        freeBytes: freeBytes(paths.libraryRoot)
+      }),
+      'library.pickNewLocation': async () => {
+        const options = { properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
+        const picked = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+        const folder = picked.canceled ? undefined : picked.filePaths[0]
+        if (!folder) return null
+        const target = targetFor(folder)
+        return { path: target, freeBytes: freeBytes(target) }
+      },
+      'library.moveTo': ({ path }) => moveLibraryTo(path),
+      'library.resetLocation': () => moveLibraryTo(defaultRoot)
     })
 
+    const defaultRoot = paths.defaultLibraryRoot ?? paths.libraryRoot
+    let moving = false
+    /**
+     * Moves the whole library (library.json + files) to `target`, then restarts the app so every service
+     * opens the new folder. Playback is stopped first because Windows cannot copy or delete files in use.
+     */
+    const moveLibraryTo = async (target: string): Promise<void> => {
+      if (moving) throw new AppError('library.moveBusy')
+      if (importer.busy) throw new AppError('import.busy')
+      if (samePath(target, paths.libraryRoot)) throw new AppError('library.sameLocation')
+      moving = true
+      const progress = (p: LibraryMoveProgress): void => send('library.moveProgress', p)
+      const from = paths.libraryRoot
+      playback.stopAllNow()
+      destroyAllSources()
+      library.freeze()
+      try {
+        await copyLibrary(from, target, progress)
+      } catch (error) {
+        library.unfreeze()
+        moving = false
+        progress({ phase: 'error', done: 0, total: 0, bytesDone: 0, bytesTotal: 0, errorCode: isAppError(error) ? error.code : 'library.moveFailed' })
+        throw error
+      }
+      writeLibraryPointer(paths.userData, target, defaultRoot)
+      progress({ phase: 'cleanup', done: 0, total: 0, bytesDone: 0, bytesTotal: 0 })
+      await removeOldLibrary(from)
+      progress({ phase: 'done', done: 0, total: 0, bytesDone: 0, bytesTotal: 0 })
+      logger.info(`Library moved from ${from} to ${target}; restarting`)
+      setTimeout(() => {
+        app.relaunch()
+        app.quit()
+      }, 1500)
+    }
+
+    if (paths.libraryMissing) toast({ level: 'error', code: 'library.locationMissing', params: { path: paths.libraryMissing } })
+
     const initial = settings.get()
-    win = createMainWindow(initial.compact, initial.alwaysOnTop)
+    win = createMainWindow(initial.compact, initial.alwaysOnTop, initial.appearance)
+    nativeTheme.on('updated', () => {
+      if (win && settings.get().appearance.theme === 'system') applyTitleBar(win, settings.get().appearance)
+    })
     win.webContents.on('did-finish-load', () => {
       setTimeout(() => {
         rendererReady = true
@@ -277,7 +342,13 @@ function run(): void {
         if (importPath) setTimeout(() => send('import.open', { paths: [importPath] }), 1200 + clickIds.length * 400 + 300)
         clickIds.forEach((id, i) => {
           setTimeout(() => {
-            void win?.webContents.executeJavaScript(`document.querySelector('[data-testid="${id}"]')?.click()`)
+            // Radix controls (tabs, menus, checkboxes) react to pointer/mouse down, not only to click.
+            void win?.webContents.executeJavaScript(
+              `(() => { const el = document.querySelector('[data-testid="${id}"]'); if (!el) return;` +
+                ` const o = { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true };` +
+                ` el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));` +
+                ` el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o)); el.click() })()`
+            )
           }, 1200 + i * 400)
         })
         setTimeout(() => {
@@ -346,7 +417,11 @@ function run(): void {
         library.flush()
         settings.flush()
         unregisterGlobalHotkeys()
+        // Stopping playback and the bot above emits state changes; drop the pushes they scheduled.
+        if (stateTimer) clearTimeout(stateTimer)
+        if (libraryTimer) clearTimeout(libraryTimer)
         tray?.destroy()
+        tray = null
         shutdownDone = true
         app.quit()
       })()

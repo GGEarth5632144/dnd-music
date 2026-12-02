@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { app } from 'electron'
+import { resolveLibraryRoot } from './library/location'
 
 export interface AppPaths {
   userData: string
@@ -11,6 +12,10 @@ export interface AppPaths {
   libraryFile: string
   filesDir: string
   defaultLibrary: string
+  /** Where the library lives when the DM has not moved it. */
+  defaultLibraryRoot?: string
+  /** A moved library folder that could not be found at startup (e.g. an unplugged drive). */
+  libraryMissing?: string | null
 }
 
 let cached: AppPaths | null = null
@@ -19,8 +24,12 @@ export function getPaths(): AppPaths {
   if (cached) return cached
   const userData = app.getPath('userData')
   const localBase = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'DND Music') : join(userData, 'local')
-  const libraryRoot = join(localBase, 'Library')
+  const defaultLibraryRoot = join(localBase, 'Library')
+  const location = resolveLibraryRoot(userData, defaultLibraryRoot)
+  const libraryRoot = location.root
   cached = {
+    defaultLibraryRoot,
+    libraryMissing: location.missing,
     userData,
     settingsFile: join(userData, 'settings.json'),
     tokenFile: join(userData, 'bot-token.bin'),

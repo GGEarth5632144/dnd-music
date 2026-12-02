@@ -140,6 +140,79 @@ export const VolumesSchema = z.object({
 })
 export type Volumes = z.infer<typeof VolumesSchema>
 
+// ---------- customization ----------
+
+export const THEMES = ['dark', 'light', 'system'] as const
+export type Theme = (typeof THEMES)[number]
+
+/** Apple system colours; the renderer maps each to a dark and a light shade. */
+export const ACCENTS = ['blue', 'indigo', 'purple', 'pink', 'red', 'orange', 'yellow', 'green', 'teal', 'graphite'] as const
+export type Accent = (typeof ACCENTS)[number]
+
+export const RADII = ['square', 'small', 'medium', 'round'] as const
+export const DENSITIES = ['compact', 'comfortable', 'spacious'] as const
+export const ICON_WEIGHTS = ['light', 'regular', 'bold'] as const
+export const SFX_PANEL_POSITIONS = ['right', 'left', 'bottom', 'hidden'] as const
+export type SfxPanelPosition = (typeof SFX_PANEL_POSITIONS)[number]
+
+export const AppearanceSchema = z.object({
+  theme: z.enum(THEMES).default('dark'),
+  accent: z.enum(ACCENTS).default('indigo'),
+  /** Multiplies the root font size, which scales the whole interface. */
+  scale: z.number().min(0.8).max(1.3).default(1),
+  radius: z.enum(RADII).default('round'),
+  density: z.enum(DENSITIES).default('comfortable'),
+  iconWeight: z.enum(ICON_WEIGHTS).default('regular'),
+  reduceMotion: z.boolean().default(false)
+})
+export type Appearance = z.infer<typeof AppearanceSchema>
+
+export const LayoutSchema = z.object({
+  sfxPanel: z.enum(SFX_PANEL_POSITIONS).default('right'),
+  sfxColumns: z.number().int().min(2).max(6).default(3),
+  showTabIcons: z.boolean().default(true),
+  showTags: z.boolean().default(true),
+  showMixer: z.boolean().default(true)
+})
+export type Layout = z.infer<typeof LayoutSchema>
+
+export const PlaybackSettingsSchema = z.object({
+  /** Fade when pressing Stop. */
+  stopFadeMs: z.number().int().min(0).max(10000).default(1500),
+  /** Fade when an ambience loop starts or stops. */
+  ambienceFadeMs: z.number().int().min(0).max(10000).default(2000),
+  /** How many sound effects may overlap before the oldest is cut. */
+  sfxPolyphony: z.number().int().min(1).max(8).default(4),
+  /** "restart": pressing a pad that is still playing restarts it instead of layering a second copy. */
+  sfxRetrigger: z.enum(['overlap', 'restart']).default('overlap'),
+  /** Music and ambience are lowered by this many dB while a sound effect plays (0 = off). */
+  duckDb: z.number().min(-24).max(0).default(0)
+})
+export type PlaybackSettings = z.infer<typeof PlaybackSettingsSchema>
+
+/** Electron accelerator such as "CommandOrControl+Alt+P"; empty = not bound. */
+export const AcceleratorSchema = z
+  .string()
+  .max(60)
+  .regex(/^$|^((CommandOrControl|Control|Alt|Shift|Super)\+)+([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|Space|Up|Down|Left|Right|Home|End|PageUp|PageDown|Insert|Delete|num[0-9])$/)
+
+export const SFX_MODIFIERS = ['CommandOrControl+Alt', 'CommandOrControl+Shift', 'Alt+Shift'] as const
+
+export const HotkeysSchema = z.object({
+  pause: AcceleratorSchema.default('CommandOrControl+Alt+0'),
+  panic: AcceleratorSchema.default('CommandOrControl+Alt+P'),
+  next: AcceleratorSchema.default('CommandOrControl+Alt+N'),
+  stop: AcceleratorSchema.default(''),
+  /** Global SFX quick slots are this modifier plus 1-9. */
+  sfxModifier: z.enum(SFX_MODIFIERS).default('CommandOrControl+Alt'),
+  /** In-app keys (only while the window is focused). */
+  numberKeys: z.boolean().default(true),
+  spaceToPause: z.boolean().default(true)
+})
+export type Hotkeys = z.infer<typeof HotkeysSchema>
+export const GLOBAL_HOTKEY_ACTIONS = ['pause', 'panic', 'next', 'stop'] as const
+export type GlobalHotkeyAction = (typeof GLOBAL_HOTKEY_ACTIONS)[number]
+
 export const SettingsSchema = z.object({
   schemaVersion: z.literal(1),
   /** null = follow the operating system language. */
@@ -153,9 +226,31 @@ export const SettingsSchema = z.object({
   previewDeviceId: z.string().default('default'),
   volumes: VolumesSchema.default({ master: 0.8, music: 0.8, ambience: 0.6, sfx: 0.9 }),
   compact: z.boolean().default(false),
-  alwaysOnTop: z.boolean().default(false)
+  alwaysOnTop: z.boolean().default(false),
+  appearance: AppearanceSchema.prefault({}),
+  layout: LayoutSchema.prefault({}),
+  playback: PlaybackSettingsSchema.prefault({}),
+  hotkeys: HotkeysSchema.prefault({})
 })
 export type Settings = z.infer<typeof SettingsSchema>
+
+/** Where the library lives and how big it is (Settings > Storage). */
+export interface LibraryLocation {
+  path: string
+  isDefault: boolean
+  sizeBytes: number
+  fileCount: number
+  freeBytes: number | null
+}
+
+export interface LibraryMoveProgress {
+  phase: 'copy' | 'verify' | 'cleanup' | 'done' | 'error'
+  done: number
+  total: number
+  bytesDone: number
+  bytesTotal: number
+  errorCode?: string
+}
 
 export interface BotInfo {
   id: string

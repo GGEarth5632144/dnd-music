@@ -9,7 +9,7 @@ import {
   type AudioPlayer,
   type VoiceConnection
 } from '@discordjs/voice'
-import { MAX_AMBIENCE_LAYERS, MAX_SFX_LAYERS, type AppState, type Bus, type PlaybackMode, type Track } from '@shared/types'
+import { MAX_AMBIENCE_LAYERS, type AppState, type Bus, type PlaybackMode, type Track } from '@shared/types'
 import { dbToGain, FRAME_MS } from './audio/constants'
 import { FfmpegSource, type SourceInput } from './audio/ffmpeg-source'
 import { Layer, MixCore, type FrameSource, type LayerBus, type LayerEndReason } from './audio/mix-core'
@@ -20,8 +20,6 @@ import { logger } from './logger'
 import type { SettingsService } from './settings'
 
 const START_FADE_MS = 400
-const AMBIENCE_FADE_MS = 2000
-const STOP_FADE_MS = 1500
 const PANIC_FADE_MS = 1000
 const MAX_MUSIC_LAYERS = 3
 const POSITION_TICK_FRAMES = 25 // emit position updates every 500 ms
@@ -79,6 +77,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       onLayerEnded: (layer, reason) => this.onLayerEnded(layer, reason),
       onFrame: () => this.onFrame()
     })
+    this.core.setDuck(settings.get().playback.duckDb)
     this.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Pause, maxMissedFrames: 250 } })
     this.player.on('stateChange', (oldState, newState) => {
       if (newState.status === AudioPlayerStatus.Playing && oldState.status !== AudioPlayerStatus.Playing) this.syncPause()
@@ -161,7 +160,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   }
 
   stop(): void {
-    this.fadeOutMusic(STOP_FADE_MS)
+    this.fadeOutMusic(this.settings.get().playback.stopFadeMs)
     this.queue = []
     this.queueIndex = -1
     this.activeTabId = null
@@ -206,7 +205,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   toggleAmbience(trackId: string): void {
     const existing = this.ambience.get(trackId)
     if (existing) {
-      existing.stop(AMBIENCE_FADE_MS)
+      existing.stop(this.ambienceFadeMs)
       this.ambience.delete(trackId)
     } else {
       this.startAmbience(trackId)
@@ -266,7 +265,16 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.stream = null
   }
 
+  /** Re-reads playback settings that the mixer holds itself (currently: ducking). */
+  applySettings(): void {
+    this.core.setDuck(this.settings.get().playback.duckDb)
+  }
+
   // ---------- internals ----------
+
+  private get ambienceFadeMs(): number {
+    return this.settings.get().playback.ambienceFadeMs
+  }
 
   private crossfadeFor(tabId: string | null): number {
     const global = this.settings.get().crossfadeMs
@@ -343,7 +351,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     const track = this.library.getTrack(trackId)
     if (this.ambience.size >= MAX_AMBIENCE_LAYERS) {
       const [oldestId, oldest] = this.ambience.entries().next().value as [string, Layer]
-      oldest.stop(AMBIENCE_FADE_MS)
+      oldest.stop(this.ambienceFadeMs)
       this.ambience.delete(oldestId)
     }
     const layer = this.addLayer(
@@ -351,7 +359,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       { file: this.library.trackPath(track) },
       true,
       dbToGain(track.gainDb) * track.volume,
-      AMBIENCE_FADE_MS,
+      this.ambienceFadeMs,
       track.id
     )
     this.ambience.set(trackId, layer)
@@ -361,7 +369,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     const wanted = new Set(ids)
     for (const [id, layer] of this.ambience) {
       if (!wanted.has(id)) {
-        layer.stop(AMBIENCE_FADE_MS)
+        layer.stop(this.ambienceFadeMs)
         this.ambience.delete(id)
       }
     }
@@ -371,7 +379,12 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   }
 
   private startSfxLayer(track: Track, padVolume: number, padId: string): void {
-    if (this.sfx.length >= MAX_SFX_LAYERS) {
+    const { sfxPolyphony, sfxRetrigger } = this.settings.get().playback
+    if (sfxRetrigger === 'restart') {
+      for (const s of this.sfx.filter((x) => x.padId === padId)) s.layer.stop(30)
+      this.sfx = this.sfx.filter((x) => x.padId !== padId)
+    }
+    while (this.sfx.length >= sfxPolyphony) {
       const oldest = this.sfx.shift()
       oldest?.layer.stop(30)
     }

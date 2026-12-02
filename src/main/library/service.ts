@@ -52,6 +52,7 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
   private data: Library
   private readonly file: JsonFile<typeof LibrarySchema>
   private readonly manifest: Manifest | null
+  private frozen = false
 
   constructor(private readonly paths: AppPaths) {
     super()
@@ -85,7 +86,21 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
   }
 
   flush(): void {
-    this.file.flush()
+    if (!this.frozen) this.file.flush()
+  }
+
+  /**
+   * Writes library.json now and stops all further writes. Used right before the library folder is copied
+   * elsewhere, so nothing written afterwards can land in the old folder or be lost from the new one.
+   */
+  freeze(): void {
+    if (this.frozen) return
+    this.file.save(this.data)
+    this.frozen = true
+  }
+
+  unfreeze(): void {
+    this.frozen = false
   }
 
   // ---------- lookups ----------
@@ -338,7 +353,7 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
   }
 
   private changed(): void {
-    this.file.scheduleSave(() => this.data)
+    if (!this.frozen) this.file.scheduleSave(() => this.data)
     this.emit('changed')
   }
 }

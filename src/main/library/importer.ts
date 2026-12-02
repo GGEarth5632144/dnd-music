@@ -105,6 +105,10 @@ export class Importer {
 
   private cancelled = false
 
+  get busy(): boolean {
+    return this.running
+  }
+
   cancel(): void {
     this.cancelled = true
   }
