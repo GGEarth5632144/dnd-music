@@ -103,6 +103,10 @@ export const th = {
     showHidden: 'แสดงเพลงที่ซ่อน',
     all: 'ทั้งหมด',
     empty: 'ยังไม่มีเพลงในคลัง',
+    selected: 'เลือก {{count}} เพลง',
+    clearSelection: 'ยกเลิกที่เลือก',
+    bulkMove: 'ย้าย / เพิ่มไป tab...',
+    bulkTagPlaceholder: '+ tag ให้ที่เลือก (Enter)',
     count: '{{count}} รายการ'
   },
   sfx: {
@@ -132,6 +136,26 @@ export const th = {
     resultDuplicates: 'มีอยู่แล้ว {{count}} ไฟล์ (ใส่ tab ให้แทน)',
     resultFailed: 'ไม่สำเร็จ {{count}} ไฟล์',
     dropHere: 'วางไฟล์หรือโฟลเดอร์เพื่อเพิ่มเพลง',
+    scanning: 'กำลังอ่านไฟล์ {{done}}/{{total}}',
+    foundIn: 'พบ {{count}} ไฟล์ใน {{roots}}',
+    reviewHint: 'แอปเดา tab ประเภท และ tag ให้แล้วจากชื่อโฟลเดอร์ ชื่อไฟล์ และข้อมูลในไฟล์ แก้ได้ทุกช่อง ติ๊กออกเพื่อไม่เอาเพลงนั้น',
+    filter: 'กรองรายการ...',
+    selectAll: 'ติ๊กทั้งหมด',
+    selectNone: 'เอาติ๊กออกทั้งหมด',
+    applyToShown: 'แก้รายการที่ติ๊กและแสดงอยู่:',
+    bulkTab: 'ย้ายไป tab...',
+    bulkKind: 'เปลี่ยนประเภท...',
+    bulkAddTag: '+ tag ทั้งหมด',
+    newTabPlaceholder: 'tab ใหม่ (Enter)',
+    newTab: 'tab ใหม่: {{name}}',
+    colTab: 'Tab',
+    colNote: 'แอปเดาจาก',
+    sfxNoTab: 'SFX ไปอยู่ที่แผงปุ่ม SFX ไม่ต้องใส่ tab',
+    duplicate: 'มีในคลังแล้ว',
+    chosen: 'เลือก {{count}} จาก {{total}} ไฟล์',
+    importCount: 'นำเข้า {{count}} ไฟล์',
+    cancelImport: 'ยกเลิกการนำเข้า',
+    cancelled: 'ยกเลิกแล้ว ไฟล์ที่นำเข้าไปก่อนหน้ายังอยู่ในคลัง',
     disclaimer: 'ใช้เฉพาะเพลงที่คุณมีสิทธิ์ใช้ เพลงจะถูกคัดลอกเข้าคลังของแอปบนเครื่องนี้เท่านั้น',
     formats: 'รองรับ mp3, ogg, wav, flac, m4a ไฟล์ละไม่เกิน 200 MB'
   },
@@ -229,6 +253,20 @@ export const th = {
     icons: 'Lucide icons (ISC License)',
     libs: 'Electron, React, discord.js, @discordjs/voice, opusscript และอื่นๆ (MIT / Apache-2.0 / ISC)'
   },
+  move: {
+    menu: 'ย้าย / เพิ่มไป tab อื่น...',
+    title: 'ย้าย {{count}} เพลงไป tab',
+    modeMove: 'ย้าย',
+    modeMoveHint: 'เอาออกจาก tab นี้ แล้วไปอยู่ tab ใหม่',
+    modeMoveAllHint: 'ไปอยู่ tab ที่เลือกอย่างเดียว (เอาออกจาก tab อื่นทั้งหมด)',
+    modeCopy: 'เพิ่มอีก tab',
+    modeCopyHint: 'อยู่ทั้ง tab เดิมและ tab ใหม่',
+    newTab: 'หรือสร้าง tab ใหม่ แล้วย้ายเข้าไปเลย',
+    create: 'สร้างและย้าย',
+    dragHint: 'ลากเพลงไปวางบน tab ด้านบนก็ย้ายได้ (กด Ctrl ค้างไว้ = เพิ่มอีก tab)',
+    moved: 'ย้าย {{count}} เพลงไป "{{tab}}" แล้ว',
+    copied: 'เพิ่ม {{count}} เพลงเข้า "{{tab}}" แล้ว'
+  },
   update: {
     checking: 'กำลังตรวจสอบอัปเดต...',
     current: 'เวอร์ชันที่ใช้อยู่ {{version}}',
@@ -275,7 +313,8 @@ export const th = {
       unsupportedFormat: 'ไม่รองรับไฟล์ประเภทนี้',
       tooLarge: 'ไฟล์ใหญ่เกิน 200 MB',
       invalidAudio: 'ไฟล์เสียงเสียหรืออ่านไม่ได้',
-      importFailed: 'นำเข้าไม่สำเร็จ'
+      importFailed: 'นำเข้าไม่สำเร็จ',
+      duplicateInBatch: 'ไฟล์เดียวกันซ้ำในรายการนี้'
     },
     tabs: {
       notFound: 'ไม่พบ tab นี้',

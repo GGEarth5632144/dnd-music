@@ -233,12 +233,57 @@ export interface ImportResult {
   duplicates: { name: string; existingId: string }[]
   failed: { name: string; code: string }[]
   createdTabIds: string[]
+  /** True when the DM pressed Cancel; files already imported stay. */
+  cancelled: boolean
 }
 
 export interface ImportProgress {
+  /** "scan" = reading the folder before the review popup; "import" = copying the chosen files. */
+  phase: 'scan' | 'import'
   done: number
   total: number
   current: string
+}
+
+/** Where the review popup suggests putting a file. */
+export type TabTarget = { type: 'existing'; tabId: string } | { type: 'new'; name: string } | { type: 'none' }
+
+export interface ScanItem {
+  path: string
+  /** Path relative to the folder the user picked (or just the file name). */
+  relPath: string
+  fileName: string
+  sizeBytes: number
+  durationMs: number
+  hash: string
+  /** Track already in the library with identical content. */
+  duplicateOf: string | null
+  /** Set when the file cannot be imported (unsupported, too large, unreadable). */
+  errorCode: string | null
+  suggestion: {
+    title: string
+    kind: TrackKind
+    tab: TabTarget
+    tags: string[]
+    /** Short explanation of the guess, e.g. folder "Battle" or genre "Celtic". */
+    reason: string
+  }
+}
+
+export interface ScanResult {
+  items: ScanItem[]
+  /** Names of the folders the user picked, for the popup title. */
+  roots: string[]
+}
+
+export interface ReviewedImportItem {
+  path: string
+  hash: string
+  title: string
+  kind: TrackKind
+  tab: TabTarget
+  tags: string[]
+  sfxCategory?: SfxCategory
 }
 
 export interface Toast {

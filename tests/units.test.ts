@@ -20,7 +20,7 @@ describe('ffmpeg output parsing', () => {
   Duration: 00:03:12.34, start: 0.025057, bitrate: 320 kb/s
   Stream #0:0: Audio: mp3, 44100 Hz, stereo, fltp, 320 kb/s
   Stream #0:1: Video: mjpeg (Baseline), yuvj420p, 500x500 (attached pic)`
-    expect(parseProbe(stderr)).toEqual({ durationMs: 192_340, hasAudio: true })
+    expect(parseProbe(stderr)).toMatchObject({ durationMs: 192_340, hasAudio: true })
   })
 
   it('detects files without audio', () => {

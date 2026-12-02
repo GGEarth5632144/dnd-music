@@ -245,13 +245,52 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
   }
 
   removeTrackFromTab(tabId: string, trackId: string): void {
-    const tab = this.getTab(tabId)
+    this.detach(this.getTab(tabId), trackId)
+    this.changed()
+  }
+
+  /**
+   * Puts tracks into `toTabId`. "copy" keeps them where they are as well; "move" takes them out of
+   * `fromTabId`, or out of every other tab when no source tab is given (e.g. from the Library page).
+   * SFX tracks are skipped because they live on the SFX board, not in tabs.
+   */
+  moveTracks(trackIds: string[], fromTabId: string | null, toTabId: string, mode: 'move' | 'copy'): void {
+    const target = this.getTab(toTabId)
+    const ids = trackIds.filter((id) => {
+      const track = this.findTrack(id)
+      return !!track && track.kind !== 'sfx'
+    })
+    for (const id of ids) {
+      if (!target.trackIds.includes(id)) target.trackIds.push(id)
+      target.removedBuiltin = target.removedBuiltin.filter((t) => t !== id)
+    }
+    if (mode === 'move') {
+      const sources = fromTabId ? [this.getTab(fromTabId)] : this.data.tabs
+      for (const tab of sources) {
+        if (tab.id === target.id) continue
+        for (const id of ids) if (tab.trackIds.includes(id)) this.detach(tab, id)
+      }
+    }
+    this.changed()
+  }
+
+  /** Adds and removes tags on many tracks at once. */
+  tagTracks(trackIds: string[], add: string[], remove: string[]): void {
+    const removeSet = new Set(remove.map((t) => t.toLowerCase()))
+    for (const id of trackIds) {
+      const track = this.findTrack(id)
+      if (!track) continue
+      track.tags = [...new Set([...track.tags.filter((t) => !removeSet.has(t.toLowerCase())), ...add])].slice(0, 20)
+    }
+    this.changed()
+  }
+
+  private detach(tab: Tab, trackId: string): void {
     tab.trackIds = tab.trackIds.filter((t) => t !== trackId)
     tab.ambienceIds = tab.ambienceIds.filter((t) => t !== trackId)
     if (tab.source === 'builtin' && trackId.startsWith('builtin.') && !tab.removedBuiltin.includes(trackId)) {
       tab.removedBuiltin.push(trackId)
     }
-    this.changed()
   }
 
   // ---------- SFX pads ----------

@@ -75,13 +75,14 @@ export function applyWindowMode(win: BrowserWindow, compact: boolean, alwaysOnTo
 
 export interface TrayHandlers {
   show: () => void
+  importFolder: () => void
   leave: () => void
   quit: () => void
 }
 
-const TRAY_TEXT: Record<Language, { show: string; leave: string; quit: string; tooltip: string }> = {
-  th: { show: 'เปิดหน้าต่าง', leave: 'ออกจากห้อง voice', quit: 'ปิดโปรแกรม', tooltip: 'DND Music' },
-  en: { show: 'Show window', leave: 'Leave voice channel', quit: 'Quit', tooltip: 'DND Music' }
+const TRAY_TEXT: Record<Language, { show: string; importFolder: string; leave: string; quit: string; tooltip: string }> = {
+  th: { show: 'เปิดหน้าต่าง', importFolder: 'เพิ่มเพลงทั้งโฟลเดอร์...', leave: 'ออกจากห้อง voice', quit: 'ปิดโปรแกรม', tooltip: 'DND Music' },
+  en: { show: 'Show window', importFolder: 'Add a music folder...', leave: 'Leave voice channel', quit: 'Quit', tooltip: 'DND Music' }
 }
 
 export class AppTray {
@@ -99,6 +100,7 @@ export class AppTray {
     this.tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: text.show, click: this.handlers.show },
+        { label: text.importFolder, click: this.handlers.importFolder },
         { label: text.leave, enabled: inVoice, click: this.handlers.leave },
         { type: 'separator' },
         { label: text.quit, click: this.handlers.quit }

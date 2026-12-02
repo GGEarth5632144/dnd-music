@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, EyeOff, Headphones, Library, Pencil, Search, Trash, Upload } from 'lucide-react'
+import { ArrowRightLeft, Eye, EyeOff, Headphones, Library, Pencil, Search, Trash, Upload, X } from 'lucide-react'
 import { TRACK_KINDS, type TrackKind } from '@shared/types'
 import { call } from '../lib/api'
 import { cx, formatDuration, text } from '../lib/format'
 import { togglePreview } from '../lib/preview'
-import { attempt, useStore } from '../lib/store'
+import { attempt, succeeded, useStore } from '../lib/store'
 import { confirmDeleteTrack } from '../components/TrackRow'
 import { Button, EmptyState, IconButton, Toggle, inputClass } from '../components/ui'
 
@@ -18,6 +18,8 @@ export function LibraryPage() {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<TrackKind | 'all'>('all')
   const [showHidden, setShowHidden] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [bulkTag, setBulkTag] = useState('')
 
   const tabsByTrack = useMemo(() => {
     const map = new Map<string, string[]>()
@@ -34,6 +36,17 @@ export function LibraryPage() {
       (kind === 'all' || track.kind === kind) &&
       (!q || track.title.toLowerCase().includes(q) || track.tags.some((tag) => tag.toLowerCase().includes(q)))
   )
+
+  // Selection only counts rows that are still visible with the current filters.
+  const selectedRows = rows.filter((r) => selected.has(r.id))
+  const allShownSelected = rows.length > 0 && rows.every((r) => selected.has(r.id))
+  const toggle = (id: string): void =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
 
   return (
     <div className="flex h-full flex-col">
@@ -70,6 +83,38 @@ export function LibraryPage() {
           {t('common.import')}
         </Button>
       </div>
+      {selectedRows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-gold/10 px-5 py-2 text-sm">
+          <span className="font-medium">{t('tracks.selected', { count: selectedRows.length })}</span>
+          <Button
+            data-testid="library-bulk-move"
+            icon={ArrowRightLeft}
+            className="py-1.5"
+            disabled={selectedRows.every((r) => r.kind === 'sfx')}
+            onClick={() =>
+              openDialog({ type: 'move', trackIds: selectedRows.filter((r) => r.kind !== 'sfx').map((r) => r.id), fromTabId: null })
+            }
+          >
+            {t('tracks.bulkMove')}
+          </Button>
+          <input
+            className="w-56 rounded-lg border border-line bg-bg px-3 py-1.5 text-sm text-text placeholder:text-muted/60 focus:border-gold focus:outline-none"
+            placeholder={t('tracks.bulkTagPlaceholder')}
+            value={bulkTag}
+            onChange={(e) => setBulkTag(e.target.value)}
+            onKeyDown={(e) => {
+              const tag = bulkTag.trim().slice(0, 40)
+              if (e.key === 'Enter' && tag) {
+                void succeeded(call('library.tagTracks', { trackIds: selectedRows.map((r) => r.id), add: [tag], remove: [] }))
+                setBulkTag('')
+              }
+            }}
+          />
+          <Button icon={X} variant="ghost" className="ml-auto py-1.5" onClick={() => setSelected(new Set())}>
+            {t('tracks.clearSelection')}
+          </Button>
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {rows.length === 0 ? (
           <EmptyState icon={Library} title={t('tracks.empty')} hint={t('tabs.emptyHint')} />
@@ -77,7 +122,16 @@ export function LibraryPage() {
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-bg text-left text-xs text-muted">
               <tr>
-                <th className="px-5 py-2 font-medium">{t('tracks.title')}</th>
+                <th className="w-10 py-2 pl-5">
+                  <input
+                    type="checkbox"
+                    data-testid="library-select-all"
+                    aria-label={t('import.selectAll')}
+                    checked={allShownSelected}
+                    onChange={() => setSelected(allShownSelected ? new Set() : new Set(rows.map((r) => r.id)))}
+                  />
+                </th>
+                <th className="px-3 py-2 font-medium">{t('tracks.title')}</th>
                 <th className="px-3 py-2 font-medium">{t('tracks.kind')}</th>
                 <th className="px-3 py-2 font-medium">{t('tracks.duration')}</th>
                 <th className="px-3 py-2 font-medium">{t('tracks.tabs')}</th>
@@ -88,8 +142,12 @@ export function LibraryPage() {
             <tbody>
               {rows.map((track) => (
                 <tr key={track.id} className={cx('border-t border-line/60 hover:bg-panel', track.hidden && 'opacity-50')}>
-                  <td className="max-w-80 truncate px-5 py-2" title={track.title}>
-                    {track.title}
+                  <td className="w-10 py-2 pl-5">
+                    <input type="checkbox" aria-label={track.title} checked={selected.has(track.id)} onChange={() => toggle(track.id)} />
+                  </td>
+                  <td className="max-w-80 px-3 py-2" title={track.title}>
+                    <div className="truncate">{track.title}</div>
+                    {track.tags.length > 0 && <div className="truncate text-[11px] text-muted">{track.tags.join(' · ')}</div>}
                   </td>
                   <td className="px-3 py-2 text-muted">{t(`tracks.kinds.${track.kind}`)}</td>
                   <td className="px-3 py-2 text-muted tabular-nums">{formatDuration(track.durationMs)}</td>

@@ -44,7 +44,8 @@ export function App() {
       subscribe('state', setApp),
       subscribe('library', setLibrary),
       subscribe('toast', (toast) => pushToast(toast)),
-      subscribe('import.progress', setImportProgress)
+      subscribe('import.progress', setImportProgress),
+      subscribe('import.open', ({ paths }) => useStore.getState().openDialog({ type: 'import', paths, kind: 'music', tabId: null }))
     ]
     return () => offs.forEach((off) => off())
   }, [])

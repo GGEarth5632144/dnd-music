@@ -10,6 +10,7 @@ export type Dialog =
   | { type: 'tab'; tabId: string | null }
   | { type: 'track'; trackId: string }
   | { type: 'pad'; padId: string }
+  | { type: 'move'; trackIds: string[]; fromTabId: string | null }
   | { type: 'confirm'; message: string; danger?: boolean; onConfirm: () => void | Promise<void> }
 
 export interface ToastItem extends Toast {
@@ -91,6 +92,24 @@ export async function attempt<T>(promise: Promise<T>): Promise<T | undefined> {
     useStore.getState().pushToast({ level: 'error', code, params })
     return undefined
   }
+}
+
+/** Like attempt(), for calls without a result: true when the call succeeded. */
+export async function succeeded(promise: Promise<unknown>): Promise<boolean> {
+  try {
+    await promise
+    return true
+  } catch (error) {
+    await attempt(Promise.reject(error))
+    return false
+  }
+}
+
+/** Drag-and-drop payload for dragging tracks onto a tab. */
+export const TRACK_DRAG_TYPE = 'application/x-dnd-music-tracks'
+export interface TrackDragPayload {
+  trackIds: string[]
+  fromTabId: string | null
 }
 
 export async function refreshSettings(): Promise<void> {

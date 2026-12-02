@@ -203,6 +203,19 @@ function run(): void {
         return result.canceled ? [] : result.filePaths
       },
       'library.import': (request) => importer.run(request, (progress) => send('import.progress', progress)),
+      'library.scan': ({ paths, fallbackTabId }) =>
+        importer.scan(
+          paths,
+          {
+            language: settings.language(),
+            fallback: fallbackTabId && library.view().tabs.some((t) => t.id === fallbackTabId)
+              ? { type: 'existing', tabId: fallbackTabId }
+              : { type: 'none' }
+          },
+          (progress) => send('import.progress', progress)
+        ),
+      'library.importReviewed': ({ items }) => importer.importReviewed(items, (progress) => send('import.progress', progress)),
+      'library.cancelImport': () => importer.cancel(),
       'library.updateTrack': ({ id, ...patch }) => library.updateTrack(id, patch),
       'library.deleteTrack': ({ id }) => {
         playback.releaseTrack(id)
@@ -221,6 +234,8 @@ function run(): void {
       'tabs.reset': ({ id }) => library.resetTab(id),
       'tabs.addTracks': ({ tabId, trackIds }) => library.addTracksToTab(tabId, trackIds),
       'tabs.removeTrack': ({ tabId, trackId }) => library.removeTrackFromTab(tabId, trackId),
+      'tabs.moveTracks': ({ trackIds, fromTabId, toTabId, mode }) => library.moveTracks(trackIds, fromTabId, toTabId, mode),
+      'library.tagTracks': ({ trackIds, add, remove }) => library.tagTracks(trackIds, add, remove),
 
       'sfx.updatePad': ({ id, ...patch }) => library.updatePad(id, patch),
       'sfx.deletePad': ({ id }) => library.deletePad(id),
@@ -257,7 +272,9 @@ function run(): void {
         .split(',')
         .map((id) => id.replace(/[^\w-]/g, ''))
         .filter(Boolean)
+      const importPath = process.env.DND_MUSIC_CAPTURE_IMPORT
       win.webContents.once('did-finish-load', () => {
+        if (importPath) setTimeout(() => send('import.open', { paths: [importPath] }), 1200 + clickIds.length * 400 + 300)
         clickIds.forEach((id, i) => {
           setTimeout(() => {
             void win?.webContents.executeJavaScript(`document.querySelector('[data-testid="${id}"]')?.click()`)
@@ -269,7 +286,7 @@ function run(): void {
             .then((image) => writeFileSync(capturePath, image.toPNG()))
             .catch((error: unknown) => logger.error('Capture failed', error))
             .finally(() => app.quit())
-        }, 3000)
+        }, importPath ? 9000 : 3000)
       })
     }
     win.on('close', (event) => {
@@ -289,7 +306,19 @@ function run(): void {
       }
     })
 
-    tray = new AppTray({ show: showWindow, leave: () => void voice.leave(), quit: () => app.quit() })
+    const importFolderFromTray = async (): Promise<void> => {
+      showWindow()
+      const picked = win
+        ? await dialog.showOpenDialog(win, { properties: ['openDirectory', 'multiSelections'] })
+        : await dialog.showOpenDialog({ properties: ['openDirectory', 'multiSelections'] })
+      if (!picked.canceled && picked.filePaths.length > 0) send('import.open', { paths: picked.filePaths })
+    }
+    tray = new AppTray({
+      show: showWindow,
+      importFolder: () => void importFolderFromTray(),
+      leave: () => void voice.leave(),
+      quit: () => app.quit()
+    })
     tray.update(settings.language(), false)
     applyHotkeys()
     initUpdater((state) => {

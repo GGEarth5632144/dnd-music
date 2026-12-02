@@ -42,12 +42,22 @@ export function runFfmpeg(args: string[], timeoutMs = 120_000): Promise<RunResul
   })
 }
 
+export interface AudioMeta {
+  title?: string
+  artist?: string
+  album?: string
+  genre?: string
+}
+
 export interface ProbeResult {
   durationMs: number
   hasAudio: boolean
+  meta: AudioMeta
 }
 
-/** Parses the "Duration:" line and audio stream presence from `ffmpeg -i` output. */
+const META_KEYS = ['title', 'artist', 'album', 'genre'] as const
+
+/** Parses duration, audio stream presence and the common tags (ID3 / Vorbis comments) from `ffmpeg -i` output. */
 export function parseProbe(stderr: string): ProbeResult {
   const duration = /Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?)/.exec(stderr)
   let durationMs = 0
@@ -56,7 +66,14 @@ export function parseProbe(stderr: string): ProbeResult {
     durationMs = Math.round((Number(h) * 3600 + Number(m) * 60 + Number(s)) * 1000)
   }
   const hasAudio = /Stream #\d+:\d+(?:\[[^\]]*\])?(?:\([^)]*\))?: Audio:/.test(stderr)
-  return { durationMs, hasAudio }
+  const meta: AudioMeta = {}
+  for (const key of META_KEYS) {
+    // Metadata lines look like "    title           : Galway" (Vorbis tags may be upper case).
+    const match = new RegExp(`^\\s+${key}\\s*:\\s(.+)$`, 'im').exec(stderr)
+    const value = match?.[1]?.trim()
+    if (value) meta[key] = value.slice(0, 200)
+  }
+  return { durationMs, hasAudio, meta }
 }
 
 export async function probe(file: string): Promise<ProbeResult> {

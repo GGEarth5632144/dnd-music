@@ -22,6 +22,9 @@ export const INVOKE_CHANNELS = [
   'library.get',
   'library.pickPaths',
   'library.import',
+  'library.scan',
+  'library.importReviewed',
+  'library.cancelImport',
   'library.updateTrack',
   'library.deleteTrack',
   'library.setTrackHidden',
@@ -33,6 +36,8 @@ export const INVOKE_CHANNELS = [
   'tabs.reset',
   'tabs.addTracks',
   'tabs.removeTrack',
+  'tabs.moveTracks',
+  'library.tagTracks',
   'sfx.updatePad',
   'sfx.deletePad',
   'playback.playTrack',
@@ -49,4 +54,4 @@ export const INVOKE_CHANNELS = [
   'settings.update'
 ] as const
 
-export const EVENT_CHANNELS = ['state', 'library', 'toast', 'import.progress', 'hotkey'] as const
+export const EVENT_CHANNELS = ['state', 'library', 'toast', 'import.progress', 'hotkey', 'import.open'] as const

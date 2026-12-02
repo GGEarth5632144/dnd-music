@@ -107,6 +107,10 @@ export const en: Shape<typeof th> = {
     showHidden: 'Show hidden tracks',
     all: 'All',
     empty: 'Your library is empty',
+    selected: '{{count}} selected',
+    clearSelection: 'Clear selection',
+    bulkMove: 'Move / add to tab...',
+    bulkTagPlaceholder: '+ tag for selected (Enter)',
     count: '{{count}} items'
   },
   sfx: {
@@ -136,6 +140,26 @@ export const en: Shape<typeof th> = {
     resultDuplicates: '{{count}} already in library (added to the tab instead)',
     resultFailed: '{{count}} failed',
     dropHere: 'Drop files or folders to add music',
+    scanning: 'Reading files {{done}}/{{total}}',
+    foundIn: 'Found {{count}} files in {{roots}}',
+    reviewHint: 'Tab, type and tags were guessed from folder names, file names and the tags inside each file. Edit anything, and untick what you do not want.',
+    filter: 'Filter...',
+    selectAll: 'Tick all',
+    selectNone: 'Untick all',
+    applyToShown: 'Change ticked rows shown:',
+    bulkTab: 'Move to tab...',
+    bulkKind: 'Change type...',
+    bulkAddTag: '+ tag to all',
+    newTabPlaceholder: 'New tab (Enter)',
+    newTab: 'New tab: {{name}}',
+    colTab: 'Tab',
+    colNote: 'Guessed from',
+    sfxNoTab: 'Sound effects go to the SFX board, not a tab',
+    duplicate: 'Already in library',
+    chosen: '{{count}} of {{total}} files selected',
+    importCount: 'Import {{count}} files',
+    cancelImport: 'Cancel import',
+    cancelled: 'Cancelled. Files imported before that stay in the library.',
     disclaimer: 'Only use music you have the rights to. Files are copied into the app library on this computer only.',
     formats: 'mp3, ogg, wav, flac, m4a up to 200 MB each'
   },
@@ -233,6 +257,20 @@ export const en: Shape<typeof th> = {
     icons: 'Lucide icons (ISC License)',
     libs: 'Electron, React, discord.js, @discordjs/voice, opusscript and more (MIT / Apache-2.0 / ISC)'
   },
+  move: {
+    menu: 'Move / add to another tab...',
+    title: 'Move {{count}} tracks to a tab',
+    modeMove: 'Move',
+    modeMoveHint: 'Take them out of this tab and put them in the new one',
+    modeMoveAllHint: 'Keep them only in the chosen tab (removed from every other tab)',
+    modeCopy: 'Also add',
+    modeCopyHint: 'Keep them here and add them to the other tab too',
+    newTab: 'Or create a new tab and move them there',
+    create: 'Create and move',
+    dragHint: 'You can also drag a track onto a tab above (hold Ctrl to add it to both)',
+    moved: 'Moved {{count}} tracks to "{{tab}}"',
+    copied: 'Added {{count}} tracks to "{{tab}}"'
+  },
   update: {
     checking: 'Checking for updates...',
     current: 'Current version {{version}}',
@@ -279,7 +317,8 @@ export const en: Shape<typeof th> = {
       unsupportedFormat: 'Unsupported file type',
       tooLarge: 'File is larger than 200 MB',
       invalidAudio: 'The audio file is damaged or unreadable',
-      importFailed: 'Import failed'
+      importFailed: 'Import failed',
+      duplicateInBatch: 'Same file appears twice in this import'
     },
     tabs: {
       notFound: 'Tab not found',

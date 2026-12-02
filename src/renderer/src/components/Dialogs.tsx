@@ -1,21 +1,19 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, EyeOff, FileAudio, FolderOpen, RotateCcw, Trash } from 'lucide-react'
+import { EyeOff, RotateCcw, Trash } from 'lucide-react'
 import {
   QUICK_SLOTS,
   SFX_CATEGORIES,
   TAB_COLORS,
-  TRACK_KINDS,
-  type ImportResult,
   type SfxCategory,
-  type Tab,
-  type TrackKind
+  type Tab
 } from '@shared/types'
 import { call } from '../lib/api'
 import { cx, formatDuration, text } from '../lib/format'
 import { TAB_ICON_LIST } from '../lib/icons'
 import { attempt, useStore, type Dialog } from '../lib/store'
-import { useCodeText } from './Toasts'
+import { ImportReview } from './ImportReview'
+import { MoveDialog } from './MoveDialog'
 import { Button, Field, Modal, Slider, inputClass } from './ui'
 
 export function Dialogs() {
@@ -24,7 +22,7 @@ export function Dialogs() {
   if (!dialog) return null
   switch (dialog.type) {
     case 'import':
-      return <ImportDialog dialog={dialog} onClose={close} />
+      return <ImportReview dialog={dialog} onClose={close} />
     case 'tab':
       return <TabDialog tabId={dialog.tabId} onClose={close} />
     case 'track':
@@ -33,6 +31,8 @@ export function Dialogs() {
       return <PadDialog padId={dialog.padId} onClose={close} />
     case 'confirm':
       return <ConfirmDialog dialog={dialog} onClose={close} />
+    case 'move':
+      return <MoveDialog dialog={dialog} onClose={close} />
   }
 }
 
@@ -59,153 +59,6 @@ function ConfirmDialog({ dialog, onClose }: { dialog: Extract<Dialog, { type: 'c
       }
     >
       <p className="text-sm">{dialog.message}</p>
-    </Modal>
-  )
-}
-
-function ImportDialog({ dialog, onClose }: { dialog: Extract<Dialog, { type: 'import' }>; onClose: () => void }) {
-  const { t } = useTranslation()
-  const codeText = useCodeText()
-  const library = useStore((s) => s.library)!
-  const lang = useStore((s) => s.app!.language)
-  const progress = useStore((s) => s.importProgress)
-  const [paths, setPaths] = useState<string[]>(dialog.paths)
-  const [kind, setKind] = useState<TrackKind>(dialog.kind)
-  const [tabId, setTabId] = useState<string | null>(dialog.tabId)
-  const [category, setCategory] = useState<SfxCategory>('other')
-  const [running, setRunning] = useState(false)
-  const [result, setResult] = useState<ImportResult | null>(null)
-
-  const pick = async (mode: 'files' | 'folder'): Promise<void> => {
-    const picked = await attempt(call('library.pickPaths', { mode }))
-    if (picked?.length) setPaths((prev) => [...new Set([...prev, ...picked])])
-  }
-
-  const start = async (): Promise<void> => {
-    setRunning(true)
-    useStore.getState().setImportProgress(null)
-    const res = await attempt(call('library.import', { paths, kind, tabId: kind === 'sfx' ? null : tabId, sfxCategory: category }))
-    setRunning(false)
-    if (res) {
-      setResult(res)
-      if (res.createdTabIds[0]) useStore.getState().selectTab(res.createdTabIds[0])
-    }
-  }
-
-  return (
-    <Modal
-      title={t('import.title')}
-      onClose={running ? () => undefined : onClose}
-      footer={
-        result ? (
-          <Button variant="primary" onClick={onClose}>
-            {t('common.done')}
-          </Button>
-        ) : (
-          <>
-            <Button onClick={onClose} disabled={running}>
-              {t('common.cancel')}
-            </Button>
-            <Button variant="primary" disabled={paths.length === 0 || running} onClick={() => void start()}>
-              {running && progress ? t('import.progress', { done: progress.done, total: progress.total }) : t('import.start')}
-            </Button>
-          </>
-        )
-      }
-    >
-      {result ? (
-        <div className="space-y-2 text-sm">
-          <p className="flex items-center gap-2 text-ok">
-            <Check className="size-4" />
-            {t('import.resultImported', { count: result.imported.length })}
-          </p>
-          {result.duplicates.length > 0 && <p className="text-muted">{t('import.resultDuplicates', { count: result.duplicates.length })}</p>}
-          {result.failed.length > 0 && (
-            <div>
-              <p className="text-danger">{t('import.resultFailed', { count: result.failed.length })}</p>
-              <ul className="mt-1 max-h-40 overflow-y-auto text-xs text-muted">
-                {result.failed.map((f) => (
-                  <li key={f.name}>
-                    {f.name}: {codeText(f.code)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <div className="flex gap-2">
-            <Button icon={FileAudio} onClick={() => void pick('files')} disabled={running}>
-              {t('import.chooseFiles')}
-            </Button>
-            <Button icon={FolderOpen} onClick={() => void pick('folder')} disabled={running}>
-              {t('import.chooseFolder')}
-            </Button>
-          </div>
-          {paths.length > 0 && (
-            <div className="rounded-lg border border-line bg-bg p-2">
-              <p className="mb-1 text-xs text-muted">{t('import.selected', { count: paths.length })}</p>
-              <ul className="max-h-28 overflow-y-auto text-xs">
-                {paths.map((p) => (
-                  <li key={p} className="truncate" title={p}>
-                    {p.split(/[\\/]/).pop()}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <Field label={t('import.kind')}>
-            <div className="flex gap-2">
-              {TRACK_KINDS.map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setKind(k)}
-                  className={cx(
-                    'flex-1 rounded-lg border px-3 py-2 text-sm',
-                    kind === k ? 'border-gold bg-gold/15 text-gold' : 'border-line text-muted hover:text-text'
-                  )}
-                >
-                  {t(`tracks.kinds.${k}`)}
-                </button>
-              ))}
-            </div>
-          </Field>
-          {kind === 'sfx' ? (
-            <Field label={t('import.sfxCategory')}>
-              <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as SfxCategory)}>
-                {SFX_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {t(`sfx.categories.${c}`)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          ) : (
-            <Field label={t('import.targetTab')}>
-              <select className={inputClass} value={tabId ?? ''} onChange={(e) => setTabId(e.target.value || null)}>
-                <option value="">{t('import.noTab')}</option>
-                {library.tabs.map((tab) => (
-                  <option key={tab.id} value={tab.id}>
-                    {text(tab.name, lang)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          <p className="text-xs text-muted">{t('import.formats')}</p>
-          <p className="text-xs text-muted">{t('import.disclaimer')}</p>
-          {running && progress && (
-            <div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-line">
-                <div className="h-full bg-gold transition-all" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} />
-              </div>
-              <p className="mt-1 truncate text-xs text-muted">{progress.current}</p>
-            </div>
-          )}
-        </div>
-      )}
     </Modal>
   )
 }

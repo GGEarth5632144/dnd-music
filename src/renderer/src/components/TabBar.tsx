@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
@@ -7,10 +8,12 @@ import type { Tab } from '@shared/types'
 import { call } from '../lib/api'
 import { cx, text } from '../lib/format'
 import { tabIcon } from '../lib/icons'
-import { attempt, useStore } from '../lib/store'
+import { TRACK_DRAG_TYPE, succeeded, useStore, type TrackDragPayload } from '../lib/store'
+import { announceMove } from './MoveDialog'
 import { IconButton, Menu } from './ui'
 
 function SortableTab({ tab, selected, playing }: { tab: Tab; selected: boolean; playing: boolean }) {
+  const [dropping, setDropping] = useState(false)
   const lang = useStore((s) => s.app!.language)
   const paused = useStore((s) => s.app!.playback.paused)
   const selectTab = useStore((s) => s.selectTab)
@@ -24,7 +27,28 @@ function SortableTab({ tab, selected, playing }: { tab: Tab; selected: boolean; 
       {...attributes}
       {...listeners}
       onClick={() => selectTab(tab.id)}
+      // Tracks dragged from a list can be dropped on a tab: plain drop moves, Ctrl+drop also keeps them where they were.
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes(TRACK_DRAG_TYPE)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = e.ctrlKey ? 'copy' : 'move'
+        setDropping(true)
+      }}
+      onDragLeave={() => setDropping(false)}
+      onDrop={(e) => {
+        setDropping(false)
+        const raw = e.dataTransfer.getData(TRACK_DRAG_TYPE)
+        if (!raw) return
+        e.preventDefault()
+        const payload = JSON.parse(raw) as TrackDragPayload
+        if (payload.fromTabId === tab.id) return
+        const mode = e.ctrlKey ? 'copy' : 'move'
+        void succeeded(call('tabs.moveTracks', { trackIds: payload.trackIds, fromTabId: payload.fromTabId, toTabId: tab.id, mode })).then(
+          (ok) => ok && announceMove(payload.trackIds.length, text(tab.name, lang), mode)
+        )
+      }}
       className={cx(
+        dropping && 'ring-2 ring-gold bg-gold/15 text-text',
         'group relative flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors',
         selected ? 'bg-panel-2 text-text' : 'text-muted hover:bg-panel-2/60 hover:text-text',
         isDragging && 'z-10 opacity-80 shadow-lg',
@@ -67,7 +91,7 @@ export function TabBar() {
     const order = [...reordered, ...hidden]
     const byId = new Map(library.tabs.map((tab) => [tab.id, tab]))
     useStore.getState().setLibrary({ ...library, tabs: order.map((id) => byId.get(id)!) })
-    void attempt(call('tabs.reorder', { ids: order }))
+    void succeeded(call('tabs.reorder', { ids: order }))
   }
 
   return (

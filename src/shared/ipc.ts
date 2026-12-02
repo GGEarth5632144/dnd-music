@@ -11,6 +11,7 @@ import {
   type ImportResult,
   type LibraryView,
   type PackCredit,
+  type ScanResult,
   type Settings,
   type SfxPad,
   type StartupUpdateResult,
@@ -49,6 +50,28 @@ export const ipcSchemas = {
     tabId: id.nullable(),
     sfxCategory: z.enum(SFX_CATEGORIES).optional()
   }),
+  'library.scan': z.object({ paths: z.array(z.string().min(1)).min(1).max(2000), fallbackTabId: id.nullable().optional() }),
+  'library.importReviewed': z.object({
+    items: z
+      .array(
+        z.object({
+          path: z.string().min(1),
+          hash: z.string().regex(/^[a-f0-9]{64}$/),
+          title: z.string().trim().min(1).max(200),
+          kind: z.enum(TRACK_KINDS),
+          tab: z.discriminatedUnion('type', [
+            z.object({ type: z.literal('existing'), tabId: id }),
+            z.object({ type: z.literal('new'), name }),
+            z.object({ type: z.literal('none') })
+          ]),
+          tags: z.array(z.string().trim().min(1).max(40)).max(20),
+          sfxCategory: z.enum(SFX_CATEGORIES).optional()
+        })
+      )
+      .min(1)
+      .max(2000)
+  }),
+  'library.cancelImport': z.undefined(),
   'library.updateTrack': z.object({
     id,
     title: z.string().trim().min(1).max(200).optional(),
@@ -74,6 +97,17 @@ export const ipcSchemas = {
   'tabs.reset': z.object({ id }),
   'tabs.addTracks': z.object({ tabId: id, trackIds: z.array(id).min(1) }),
   'tabs.removeTrack': z.object({ tabId: id, trackId: id }),
+  'tabs.moveTracks': z.object({
+    trackIds: z.array(id).min(1).max(5000),
+    fromTabId: id.nullable(),
+    toTabId: id,
+    mode: z.enum(['move', 'copy'])
+  }),
+  'library.tagTracks': z.object({
+    trackIds: z.array(id).min(1).max(5000),
+    add: z.array(z.string().trim().min(1).max(40)).max(20),
+    remove: z.array(z.string().trim().min(1).max(40)).max(20)
+  }),
 
   'sfx.updatePad': z.object({
     id,
@@ -131,6 +165,9 @@ export interface IpcOutputs {
   'library.get': LibraryView
   'library.pickPaths': string[]
   'library.import': ImportResult
+  'library.scan': ScanResult
+  'library.importReviewed': ImportResult
+  'library.cancelImport': void
   'library.updateTrack': void
   'library.deleteTrack': void
   'library.setTrackHidden': void
@@ -142,6 +179,8 @@ export interface IpcOutputs {
   'tabs.reset': void
   'tabs.addTracks': void
   'tabs.removeTrack': void
+  'tabs.moveTracks': void
+  'library.tagTracks': void
   'sfx.updatePad': SfxPad
   'sfx.deletePad': void
   'playback.playTrack': void
@@ -167,5 +206,7 @@ export interface IpcEvents {
   toast: import('./types').Toast
   'import.progress': import('./types').ImportProgress
   hotkey: { action: 'sfx'; slot: number }
+  /** Ask the UI to open the import review for these paths (tray menu "Add a music folder"). */
+  'import.open': { paths: string[] }
 }
 export type IpcEventName = keyof IpcEvents

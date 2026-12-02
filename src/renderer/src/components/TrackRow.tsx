@@ -1,11 +1,11 @@
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { Ellipsis, EyeOff, Headphones, ListPlus, Pencil, Play, Power, Star, StarOff, Trash, X } from 'lucide-react'
+import { ArrowRightLeft, Ellipsis, EyeOff, GripVertical, Headphones, Pencil, Play, Power, Star, StarOff, Trash, X } from 'lucide-react'
 import type { Tab, Track } from '@shared/types'
 import { call } from '../lib/api'
 import { cx, formatDuration } from '../lib/format'
 import { togglePreview } from '../lib/preview'
-import { attempt, useStore } from '../lib/store'
+import { TRACK_DRAG_TYPE, attempt, useStore, type TrackDragPayload } from '../lib/store'
 import { IconButton, Menu, type MenuItem } from './ui'
 
 export function confirmDeleteTrack(track: Track, t: TFunction): void {
@@ -44,7 +44,11 @@ export function TrackRow({ track, tab }: { track: Track; tab: Tab | null }) {
   }
 
   const items: MenuItem[] = [{ label: t('common.edit'), icon: Pencil, onSelect: () => openDialog({ type: 'track', trackId: track.id }) }]
-  items.push({ label: t('tabs.addToTab'), icon: ListPlus, onSelect: () => openDialog({ type: 'track', trackId: track.id }) })
+  items.push({
+    label: t('move.menu'),
+    icon: ArrowRightLeft,
+    onSelect: () => openDialog({ type: 'move', trackIds: [track.id], fromTabId: tab?.id ?? null })
+  })
   if (tab && isAmbience) {
     items.push({
       label: isDefault ? t('tabs.unsetDefault') : t('tabs.setDefault'),
@@ -69,11 +73,19 @@ export function TrackRow({ track, tab }: { track: Track; tab: Tab | null }) {
 
   return (
     <div
+      draggable
+      title={t('move.dragHint')}
+      onDragStart={(e) => {
+        const payload: TrackDragPayload = { trackIds: [track.id], fromTabId: tab?.id ?? null }
+        e.dataTransfer.setData(TRACK_DRAG_TYPE, JSON.stringify(payload))
+        e.dataTransfer.effectAllowed = 'copyMove'
+      }}
       className={cx(
-        'group relative flex items-center gap-3 overflow-hidden rounded-lg px-2 py-1.5 transition-colors',
+        'group relative flex cursor-grab items-center gap-3 overflow-hidden rounded-lg px-2 py-1.5 transition-colors active:cursor-grabbing',
         isPlaying ? 'bg-gold/10' : 'hover:bg-panel-2'
       )}
     >
+      <GripVertical className="relative -mr-2 size-3.5 shrink-0 text-muted/40 group-hover:text-muted" />
       {progress > 0 && <div className="absolute inset-y-0 left-0 bg-gold/10" style={{ width: `${progress * 100}%` }} />}
       <IconButton
         icon={isAmbience ? Power : Play}
