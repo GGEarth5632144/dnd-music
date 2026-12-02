@@ -4,6 +4,8 @@ copyright: Copyright (c) 2026 GGEarth5632144
 directories:
   buildResources: build
   output: dist
+# Writes build/app-files.nsh, the list of installed files the uninstaller is allowed to delete.
+afterPack: scripts/after-pack.cjs
 files:
   - out/**
   - package.json
@@ -40,7 +42,8 @@ nsis:
   artifactName: DND-Music-Setup-${version}.${ext}
   shortcutName: DND Music
   uninstallDisplayName: DND Music
-  # Asks on uninstall whether to also delete the music library and settings.
+  # Refuses a non-empty install folder, removes only the app's own files on uninstall, and asks
+  # whether to also delete the music library and settings.
   include: build/installer.nsh
 publish:
   provider: github

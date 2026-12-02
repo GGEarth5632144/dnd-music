@@ -28,6 +28,16 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # electron-builder uploads several files at once; when no release exists yet, each upload can
+      # create its own draft (v2.0.0 ended up with two drafts and the files split between them).
+      # Creating the draft first makes every upload land in the same release.
+      - name: Create draft release
+        shell: bash
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "${GITHUB_REF_NAME#v}" --notes ""
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build and publish draft release
         run: npm run release
         env:
