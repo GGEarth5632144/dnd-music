@@ -265,6 +265,7 @@ export interface ScanItem {
     kind: TrackKind
     tab: TabTarget
     tags: string[]
+    sfxCategory: SfxCategory
     /** Short explanation of the guess, e.g. folder "Battle" or genre "Celtic". */
     reason: string
   }

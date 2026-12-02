@@ -150,7 +150,7 @@ export class Importer {
           hash: '',
           duplicateOf: null,
           errorCode: null,
-          suggestion: { title: titleFor(entry.relPath, {}), kind: 'music', tab: { type: 'none' }, tags: [], reason: '' }
+          suggestion: { title: titleFor(entry.relPath, {}), kind: 'music', tab: { type: 'none' }, tags: [], sfxCategory: 'other', reason: '' }
         }
         try {
           if (!isSupportedAudio(entry.path)) {

@@ -94,7 +94,8 @@ describe('folder import with review', () => {
     expect(by('Battle/track01.mp3').suggestion.tab).toEqual({ type: 'existing', tabId: 'builtin.combat' })
     expect(by('โรงเตี๊ยม/lute song.mp3').suggestion.tab).toEqual({ type: 'existing', tabId: 'builtin.tavern' })
     expect(by('Session 12/mystery_theme.mp3').suggestion.tab).toEqual({ type: 'existing', tabId: 'builtin.mystery' })
-    expect(by('Session 12/opening.mp3').suggestion).toMatchObject({ title: 'Merry Feast', tab: { type: 'existing', tabId: 'builtin.tavern' } })
+    // The file name stays the title (it is what the DM sees); the embedded title still steers the tab.
+    expect(by('Session 12/opening.mp3').suggestion).toMatchObject({ title: 'opening', tab: { type: 'existing', tabId: 'builtin.tavern' } })
     expect(by('SFX/door.mp3').suggestion.kind).toBe('sfx')
     expect(by('Ambience/crowd.mp3').suggestion.kind).toBe('ambience')
     expect(by('Battle/track01.mp3').durationMs).toBeGreaterThan(19_000)
@@ -118,9 +119,11 @@ describe('folder import with review', () => {
     expect(result.cancelled).toBe(false)
     expect(result.imported).toHaveLength(chosen.length)
     const view = library.view()
-    // "Session 12" was chosen in the review; "Ambience" comes from the unknown folder name.
+    // Only "Session 12" (chosen in the review) is new; the crowd loop went to the Tavern tab.
     const created = view.tabs.filter((t) => result.createdTabIds.includes(t.id)).map((t) => t.name)
-    expect(created.sort()).toEqual(['Ambience', 'Session 12'])
+    expect(created).toEqual(['Session 12'])
+    const crowd = view.tracks.find((t) => t.originalName === 'crowd.mp3')!
+    expect(view.tabs.find((t) => t.id === 'builtin.tavern')!.trackIds).toContain(crowd.id)
     const combat = view.tabs.find((t) => t.id === 'builtin.combat')!
     const track01 = view.tracks.find((t) => t.originalName === 'track01.mp3')!
     expect(combat.trackIds).toContain(track01.id)

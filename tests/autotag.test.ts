@@ -78,7 +78,9 @@ describe('suggest', () => {
 
   it('detects ambience by keywords and nature folder names', () => {
     expect(run('Tavern Ambience/crowd.mp3', { durationMs: 600_000 }).kind).toBe('ambience')
-    expect(run('Rain/heavy.ogg', { durationMs: 600_000 }).kind).toBe('ambience')
+    expect(run('Rain/heavy.ogg', { durationMs: 60_000 }).kind).toBe('ambience')
+    // Long soundscapes in a nature-named folder are music, not loops.
+    expect(run('Rivers & water/Lighthouse.mp3', { durationMs: 600_000 }).kind).toBe('music')
     // A song title with a nature word is still music.
     expect(run('Music/Rains Will Fall.mp3').kind).toBe('music')
   })
@@ -93,6 +95,22 @@ describe('suggest', () => {
   it('keeps loose files dropped on a tab in that tab', () => {
     const s = run('battle.mp3', { rootName: null, fallback: { type: 'existing', tabId: 'builtin.tavern' } })
     expect(s.tab).toEqual({ type: 'existing', tabId: 'builtin.tavern' })
+  })
+
+  it('cleans track numbers and underscores from titles', () => {
+    expect(run('Effects/1 Combat/01 Sword Slash.ogg', { durationMs: 1000 }).title).toBe('Sword Slash')
+    expect(run('Area Music/Alchemist_s Lab.mp3').title).toBe("Alchemist's Lab")
+  })
+
+  it('suggests an SFX board category', () => {
+    expect(run('Effects/2 Magic/10 Fireball.ogg', { durationMs: 1500 }).sfxCategory).toBe('magic')
+    expect(run('Effects/3 Monsters/12 Monster Roar.ogg', { durationMs: 1500 }).sfxCategory).toBe('combat')
+    expect(run('Effects/5 Loot/30 Coins.ogg', { durationMs: 1500 }).sfxCategory).toBe('town')
+  })
+
+  it('puts ambience loops into a fitting tab', () => {
+    expect(run('Ambience/Dark Ambience 3.wav', { durationMs: 60_000 }).tab).toEqual({ type: 'existing', tabId: 'builtin.mystery' })
+    expect(run('Ambience/Night Crickets.mp3', { durationMs: 60_000 }).tab).toEqual({ type: 'existing', tabId: 'builtin.rest' })
   })
 
   it('returns English tags when the app is in English', () => {
