@@ -115,6 +115,8 @@ export const en: Shape<typeof th> = {
     songsFirst: 'Play these songs first (optional)',
     addSong: 'Add a song',
     dragToReorder: 'Drag to reorder',
+    pickerPlaylist: 'Playlist',
+    pickerAllPlaylists: 'All playlists',
     pickerSearch: 'Search by title or tag',
     pickerEmpty: 'No matching tracks',
     inPlaylist: 'In playlist',

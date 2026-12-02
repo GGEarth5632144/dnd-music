@@ -9,6 +9,7 @@ import {
   DotsSixVerticalIcon,
   HeadphonesIcon,
   ImageIcon,
+  ListBulletsIcon,
   ListNumbersIcon,
   PauseIcon,
   PlusIcon,
@@ -29,7 +30,7 @@ import { Switch } from '@renderer/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@renderer/components/ui/toggle-group'
 import { call } from '../lib/api'
 import { text } from '../lib/format'
-import { TAB_ICON_LIST } from '../lib/icons'
+import { TAB_ICON_LIST, tabIcon } from '../lib/icons'
 import { togglePreview } from '../lib/preview'
 import { draftFromPlayback, playableCount, sceneImageUrl, usesPlaylist, type SceneDraft } from '../lib/scenes'
 import { attempt, useStore } from '../lib/store'
@@ -47,7 +48,10 @@ const THEN_ICONS: Record<SceneThen, typeof ShuffleIcon> = {
   stop: StopIcon
 }
 
-/** A search-as-you-type list of library tracks of one kind, opened from a "+" slot. */
+/**
+ * A list of library tracks of one kind, opened from a "+" slot: narrowed by playlist and by search. It opens on
+ * the scene's own playlist when the scene has one, since that is usually where the songs come from.
+ */
 function TrackPicker({
   kind,
   exclude,
@@ -63,12 +67,24 @@ function TrackPicker({
 }) {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
+  const lang = useStore((s) => s.app!.language)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [tabFilter, setTabFilter] = useState('all')
   const q = query.trim().toLowerCase()
+
+  const ofKind = library.tracks.filter((x) => x.kind === kind && !x.hidden)
+  const kindIds = new Set(ofKind.map((x) => x.id))
+  const tabTracks = (tab: (typeof library.tabs)[number]): string[] =>
+    [...new Set([...tab.trackIds, ...tab.ambienceIds])].filter((id) => kindIds.has(id))
+  const playlists = library.tabs
+    .filter((tab) => !tab.hidden || tab.id === preferTabId)
+    .map((tab) => ({ tab, ids: new Set(tabTracks(tab)) }))
+    .filter((p) => p.ids.size > 0)
+  const chosen = playlists.find((p) => p.tab.id === tabFilter)
   const inTab = new Set(preferTabId ? (library.tabs.find((x) => x.id === preferTabId)?.trackIds ?? []) : [])
-  const tracks = library.tracks
-    .filter((x) => x.kind === kind && !x.hidden && !exclude.includes(x.id))
+  const tracks = ofKind
+    .filter((x) => !exclude.includes(x.id) && (!chosen || chosen.ids.has(x.id)))
     .filter((x) => !q || x.title.toLowerCase().includes(q) || x.tags.some((tag) => tag.toLowerCase().includes(q)))
     .sort((a, b) => Number(inTab.has(b.id)) - Number(inTab.has(a.id)))
     .slice(0, 200)
@@ -78,12 +94,37 @@ function TrackPicker({
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (!next) setQuery('')
+        if (next) setTabFilter(preferTabId && playlists.some((p) => p.tab.id === preferTabId) ? preferTabId : 'all')
+        else setQuery('')
       }}
     >
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent align="start" className="w-80 gap-2 p-2">
         <Input autoFocus value={query} placeholder={t('scenes.pickerSearch')} onChange={(e) => setQuery(e.target.value)} />
+        {playlists.length > 0 && (
+          <Select value={chosen ? chosen.tab.id : 'all'} onValueChange={setTabFilter}>
+            <SelectTrigger size="sm" className="w-full" aria-label={t('scenes.pickerPlaylist')} data-testid="picker-playlist">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" className="max-h-72">
+              <SelectItem value="all">
+                <ListBulletsIcon />
+                {t('scenes.pickerAllPlaylists')}
+                <span className="ml-auto pl-3 text-xs text-muted-foreground tabular-nums">{ofKind.length}</span>
+              </SelectItem>
+              {playlists.map(({ tab, ids }) => {
+                const TabIcon = tabIcon(tab.icon)
+                return (
+                  <SelectItem key={tab.id} value={tab.id}>
+                    <TabIcon />
+                    {text(tab.name, lang)}
+                    <span className="ml-auto pl-3 text-xs text-muted-foreground tabular-nums">{ids.size}</span>
+                  </SelectItem>
+                )
+              })}
+            </SelectContent>
+          </Select>
+        )}
         <div className="max-h-64 overflow-y-auto">
           {tracks.length === 0 ? (
             <p className="px-2 py-3 text-center text-xs text-muted-foreground">{t('scenes.pickerEmpty')}</p>
@@ -100,7 +141,7 @@ function TrackPicker({
                 }}
               >
                 <span className="min-w-0 flex-1 truncate">{track.title}</span>
-                {inTab.has(track.id) && <span className="shrink-0 text-[0.6875rem] text-muted-foreground">{t('scenes.inPlaylist')}</span>}
+                {!chosen && inTab.has(track.id) && <span className="shrink-0 text-[0.6875rem] text-muted-foreground">{t('scenes.inPlaylist')}</span>}
               </button>
             ))
           )}
@@ -197,7 +238,7 @@ function SongSlots({ queue, onChange, preferTabId }: { queue: string[]; onChange
       </DndContext>
       {Array.from({ length: empty }, (_, i) => (
         <TrackPicker key={`empty-${i}`} kind="music" exclude={queue} preferTabId={preferTabId} onPick={(id) => onChange([...queue, id])}>
-          <EmptySlot label={t('scenes.addSong')} />
+          <EmptySlot data-testid="scene-add-song" label={t('scenes.addSong')} />
         </TrackPicker>
       ))}
     </div>

@@ -111,6 +111,8 @@ export const th = {
     songsFirst: 'เล่นเพลงเหล่านี้ก่อน (ไม่ใส่ก็ได้)',
     addSong: 'เพิ่มเพลง',
     dragToReorder: 'ลากเพื่อสลับลำดับ',
+    pickerPlaylist: 'Playlist',
+    pickerAllPlaylists: 'ทุก playlist',
     pickerSearch: 'ค้นหาชื่อเพลงหรือ tag',
     pickerEmpty: 'ไม่พบเพลง',
     inPlaylist: 'อยู่ใน playlist',
