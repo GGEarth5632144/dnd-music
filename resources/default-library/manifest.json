@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "tabs": [
     {
       "id": "builtin.town",
@@ -132,7 +132,7 @@
     {
       "id": "builtin.amb.fire",
       "file": "ambience/fire.ogg",
-      "title": "Campfire / กองไฟ",
+      "title": "Campfire",
       "kind": "ambience",
       "tabs": [
         "builtin.tavern",
@@ -148,7 +148,7 @@
     {
       "id": "builtin.amb.tavern-crowd",
       "file": "ambience/tavern-crowd.ogg",
-      "title": "Tavern crowd / เสียงคนในร้าน",
+      "title": "Tavern crowd",
       "kind": "ambience",
       "tabs": [
         "builtin.tavern",
@@ -165,7 +165,7 @@
     {
       "id": "builtin.amb.outdoors",
       "file": "ambience/outdoors.ogg",
-      "title": "Outdoors / กลางแจ้ง",
+      "title": "Outdoors",
       "kind": "ambience",
       "tabs": [
         "builtin.town",
@@ -182,7 +182,7 @@
     {
       "id": "builtin.amb.forest",
       "file": "ambience/forest.ogg",
-      "title": "Forest morning / ป่ายามเช้า",
+      "title": "Forest morning",
       "kind": "ambience",
       "tabs": [
         "builtin.travel",
@@ -198,7 +198,7 @@
     {
       "id": "builtin.amb.rain",
       "file": "ambience/rain.ogg",
-      "title": "Rain / ฝนตก",
+      "title": "Rain",
       "kind": "ambience",
       "tabs": [
         "builtin.travel",
@@ -215,7 +215,7 @@
     {
       "id": "builtin.amb.wind",
       "file": "ambience/wind.ogg",
-      "title": "Wind / ลมพัด",
+      "title": "Wind",
       "kind": "ambience",
       "tabs": [
         "builtin.travel",
@@ -231,7 +231,7 @@
     {
       "id": "builtin.amb.river",
       "file": "ambience/river.ogg",
-      "title": "River / ลำธาร",
+      "title": "River",
       "kind": "ambience",
       "tabs": [
         "builtin.travel"
@@ -246,7 +246,7 @@
     {
       "id": "builtin.amb.night",
       "file": "ambience/night.ogg",
-      "title": "Night crickets / กลางคืน",
+      "title": "Night crickets",
       "kind": "ambience",
       "tabs": [
         "builtin.rest",
@@ -263,7 +263,7 @@
     {
       "id": "builtin.amb.cave",
       "file": "ambience/cave.ogg",
-      "title": "Dripping cave / ถ้ำน้ำหยด",
+      "title": "Dripping cave",
       "kind": "ambience",
       "tabs": [
         "builtin.dungeon",
@@ -279,7 +279,7 @@
     {
       "id": "builtin.amb.dungeon",
       "file": "ambience/dungeon.ogg",
-      "title": "Dungeon / ดันเจี้ยน",
+      "title": "Dungeon",
       "kind": "ambience",
       "tabs": [
         "builtin.dungeon",
@@ -295,7 +295,7 @@
     {
       "id": "builtin.amb.dark-1",
       "file": "ambience/dark-1.ogg",
-      "title": "Dark drone 1 / มืดมน 1",
+      "title": "Dark drone 1",
       "kind": "ambience",
       "tabs": [
         "builtin.mystery",
@@ -312,7 +312,7 @@
     {
       "id": "builtin.amb.dark-2",
       "file": "ambience/dark-2.ogg",
-      "title": "Dark drone 2 / มืดมน 2",
+      "title": "Dark drone 2",
       "kind": "ambience",
       "tabs": [
         "builtin.mystery"
@@ -327,7 +327,7 @@
     {
       "id": "builtin.amb.dark-3",
       "file": "ambience/dark-3.ogg",
-      "title": "Dark drone 3 / มืดมน 3",
+      "title": "Dark drone 3",
       "kind": "ambience",
       "tabs": [
         "builtin.mystery"
@@ -342,7 +342,7 @@
     {
       "id": "builtin.amb.dark-4",
       "file": "ambience/dark-4.ogg",
-      "title": "Dark drone 4 / มืดมน 4",
+      "title": "Dark drone 4",
       "kind": "ambience",
       "tabs": [
         "builtin.mystery"
@@ -357,7 +357,7 @@
     {
       "id": "builtin.amb.dark-5",
       "file": "ambience/dark-5.ogg",
-      "title": "Dark drone 5 / มืดมน 5",
+      "title": "Dark drone 5",
       "kind": "ambience",
       "tabs": [
         "builtin.mystery",

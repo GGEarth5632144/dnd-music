@@ -95,6 +95,16 @@ describe('applyManifest', () => {
     expect(lib.tracks.find((t) => t.id === 'builtin.amb.fire')!.hash).toBe('def')
   })
 
+  it('drops the Thai half of an old "English / Thai" name, but keeps names the DM changed', () => {
+    const lib = empty()
+    applyManifest(lib, manifest(3, true))
+    lib.tracks.find((t) => t.id === 'builtin.amb.fire')!.title = 'Fire / กองไฟ'
+    lib.tracks.find((t) => t.id === 'builtin.music.jig')!.title = 'My favourite jig'
+    applyManifest(lib, manifest(4, true))
+    expect(lib.tracks.find((t) => t.id === 'builtin.amb.fire')!.title).toBe('Fire')
+    expect(lib.tracks.find((t) => t.id === 'builtin.music.jig')!.title).toBe('My favourite jig')
+  })
+
   it('does not steal a quick slot the user already uses', () => {
     const lib = empty()
     lib.sfxPads.push({ id: 'user-pad', label: 'Mine', trackId: 'u', category: 'other', volume: 1, slot: 1, hidden: false })
@@ -114,6 +124,10 @@ describe('shipped default pack', () => {
       expect(t.sourceHash, t.id).toMatch(/^[0-9a-f]{64}$/)
       expect(t.license).toBe('CC0-1.0')
     }
+  })
+
+  it('names every sound in one language (English), never "English / Thai"', () => {
+    for (const t of shipped.tracks) expect(t.title, t.id).not.toMatch(/[฀-๿]| \/ /)
   })
 
   it('gives every SFX a pad, with unique quick slots', () => {

@@ -90,6 +90,8 @@ export function applyManifest(library: Library, manifest: Manifest, now = Date.n
     const existing = existingTracks.get(mt.id)
     if (existing) {
       // Keep user edits (title, volume, tags, hidden) but refresh technical fields.
+      // Packs before version 4 named ambience "English / Thai"; a name the DM never changed takes the English one.
+      if (existing.title.startsWith(`${mt.title} / `)) existing.title = mt.title
       existing.file = mt.file
       existing.durationMs = mt.durationMs
       existing.gainDb = mt.gainDb

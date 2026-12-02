@@ -10,6 +10,7 @@ import {
   type Settings
 } from '@shared/types'
 import type { z } from 'zod'
+import { THAI_MOOD_TAGS } from './library/autotag'
 
 type Raw = Record<string, unknown>
 
@@ -61,6 +62,18 @@ export function migrateLibrary(raw: unknown): unknown {
       ? data.scenes.map((s) => (isObject(s) && 'music' in s && !('musicMode' in s) ? migrateSceneV1(s, tabs, tracks) : s))
       : data.scenes
     data = { ...data, scenes, schemaVersion: 2 }
+  }
+  // Mood tags written in Thai by versions before 2.2 become the English ones (same format, no version bump).
+  const thaiMood = (tag: unknown): tag is string => typeof tag === 'string' && Object.hasOwn(THAI_MOOD_TAGS, tag)
+  if (Array.isArray(data.tracks) && data.tracks.some((t) => isObject(t) && Array.isArray(t.tags) && t.tags.some(thaiMood))) {
+    data = {
+      ...data,
+      tracks: data.tracks.map((t) =>
+        isObject(t) && Array.isArray(t.tags)
+          ? { ...t, tags: [...new Set(t.tags.map((tag) => (thaiMood(tag) ? THAI_MOOD_TAGS[tag] : tag)))] }
+          : t
+      )
+    }
   }
   return data
 }

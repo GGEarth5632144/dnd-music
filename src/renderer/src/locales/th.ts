@@ -1,4 +1,9 @@
-export const th = {
+import type { en } from './en'
+
+/** Same keys as the English source, all optional: a string missing here falls back to English. */
+type Translation<T> = { [K in keyof T]?: T[K] extends readonly unknown[] ? T[K] : T[K] extends object ? Translation<T[K]> : string }
+
+export const th: Translation<typeof en> = {
   common: {
     save: 'บันทึก',
     cancel: 'ยกเลิก',
@@ -304,7 +309,6 @@ export const th = {
     minutes: '{{count}} นาที',
     resetSection: 'คืนค่าเริ่มต้นของหมวดนี้',
     language: 'ภาษา',
-    languageAuto: 'ตามระบบ',
     launchAtLogin: 'เปิดแอปเมื่อเปิดเครื่อง',
     audioTitle: 'เสียง',
     crossfade: 'ระยะ crossfade เริ่มต้น',

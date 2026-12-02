@@ -4,8 +4,9 @@ import { en } from '../locales/en'
 import { th } from '../locales/th'
 
 void i18n.use(initReactI18next).init({
-  resources: { th: { translation: th }, en: { translation: en } },
-  lng: 'th',
+  // English is the main language; Thai falls back to it for anything not translated.
+  resources: { en: { translation: en }, th: { translation: th } },
+  lng: 'en',
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
   returnObjects: true

@@ -1,8 +1,8 @@
-import type { th } from './th'
-
-type Shape<T> = { [K in keyof T]: T[K] extends readonly unknown[] ? T[K] : T[K] extends object ? Shape<T[K]> : string }
-
-export const en: Shape<typeof th> = {
+/**
+ * English is the app's main language and the source of every string. Thai (th.ts) translates from it; anything
+ * Thai leaves out shows in English.
+ */
+export const en = {
   common: {
     save: 'Save',
     cancel: 'Cancel',
@@ -308,7 +308,6 @@ export const en: Shape<typeof th> = {
     minutes: '{{count}} min',
     resetSection: 'Reset this section',
     language: 'Language',
-    languageAuto: 'System',
     launchAtLogin: 'Start the app when Windows starts',
     audioTitle: 'Audio',
     crossfade: 'Default crossfade',

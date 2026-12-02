@@ -38,7 +38,7 @@ describe('suggest', () => {
     const s = run('Battle/track01.mp3')
     expect(s.tab).toEqual({ type: 'existing', tabId: 'builtin.combat' })
     expect(s.kind).toBe('music')
-    expect(s.tags).toContain('แอคชั่น')
+    expect(s.tags).toContain('action')
     expect(s.reason).toContain('Battle')
   })
 
@@ -89,7 +89,7 @@ describe('suggest', () => {
     const s = run('01.mp3', { rootName: null, meta: { title: 'Merry Feast', genre: 'Celtic' } })
     expect(s.title).toBe('Merry Feast')
     expect(s.tab).toEqual({ type: 'existing', tabId: 'builtin.tavern' })
-    expect(s.tags).toEqual(expect.arrayContaining(['สนุก', 'ยุคกลาง', 'celtic']))
+    expect(s.tags).toEqual(expect.arrayContaining(['happy', 'medieval', 'celtic']))
   })
 
   it('keeps loose files dropped on a tab in that tab', () => {
@@ -113,7 +113,8 @@ describe('suggest', () => {
     expect(run('Ambience/Night Crickets.mp3', { durationMs: 60_000 }).tab).toEqual({ type: 'existing', tabId: 'builtin.rest' })
   })
 
-  it('returns English tags when the app is in English', () => {
+  it('stores mood tags in English whatever the app language', () => {
+    expect(run('Battle/x.mp3', { language: 'th' }).tags).toContain('action')
     expect(run('Battle/x.mp3', { language: 'en' }).tags).toContain('action')
   })
 })

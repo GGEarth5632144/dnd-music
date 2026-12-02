@@ -227,6 +227,14 @@ describe('damaged files', () => {
     expect(readdirSync(join(work, 'lib')).some((f) => f.startsWith('library.json.corrupt-'))).toBe(true)
   })
 
+  it('turns Thai mood tags from older versions into English, keeping other tags', () => {
+    const raw = v201Library() as { tracks: { tags: string[] }[] }
+    raw.tracks[0]!.tags = ['ยุคกลาง', 'สนุก', 'celtic', 'medieval', 'constructor', 'ป่าลึก']
+    const out = migrateLibrary(raw) as { tracks: { tags: string[] }[] }
+    expect(out.tracks[0]!.tags).toEqual(['medieval', 'happy', 'celtic', 'constructor', 'ป่าลึก'])
+    expect(migrateLibrary(out)).toEqual(out)
+  })
+
   it('migrates scenes idempotently', () => {
     const once = migrateLibrary(v201Library())
     expect(migrateLibrary(once)).toEqual(once)

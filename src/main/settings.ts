@@ -38,9 +38,9 @@ export class SettingsService extends EventEmitter<{ changed: [keys: (keyof Setti
     return this.data
   }
 
-  /** Thai by default: the app is made for Thai tables, many of which run Windows in English. */
+  /** English unless the DM picked Thai: English is the app's main language. */
   language(): Language {
-    return this.data.language ?? 'th'
+    return this.data.language ?? 'en'
   }
 
   update(patch: SettingsPatch): Settings {

@@ -72,8 +72,8 @@ export function Setup({ onDone }: { onDone: () => void }) {
               <Segmented
                 value={app.language}
                 options={[
-                  { value: 'th', label: 'ไทย' },
-                  { value: 'en', label: 'EN' }
+                  { value: 'en', label: 'EN' },
+                  { value: 'th', label: 'ไทย' }
                 ]}
                 onChange={(language) => void updateSettings({ language })}
               />

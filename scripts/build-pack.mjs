@@ -18,7 +18,7 @@ const outDir = join(root, 'resources', 'default-library')
 const sourcesFile = join(root, 'scripts', 'pack-sources.json')
 const srcArg = process.argv.indexOf('--src')
 const sourcesDir = srcArg > 0 ? resolve(process.argv[srcArg + 1]) : join(root, 'scripts', '.pack-src')
-const PACK_VERSION = 3
+const PACK_VERSION = 4
 const TARGET_LUFS = -18
 const SFX_CATEGORIES = new Set(['combat', 'magic', 'nature', 'town', 'other'])
 

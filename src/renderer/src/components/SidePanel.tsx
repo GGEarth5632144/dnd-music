@@ -25,12 +25,15 @@ function AmbiencePad({ track }: { track: Track }) {
       aria-pressed={active}
       onClick={() => void attempt(call('playback.toggleAmbience', { trackId: track.id }))}
       className={cn(
-        'h-[var(--pad-h)] w-full flex-col items-start justify-between gap-1 rounded-2xl px-3 py-2.5 text-left whitespace-normal active:scale-[0.97]',
+        'relative h-[var(--pad-h)] w-full flex-col items-start justify-start rounded-2xl px-3 py-2.5 text-left whitespace-normal active:scale-[0.97]',
         active && 'bg-primary text-primary-foreground hover:bg-primary/90'
       )}
     >
-      <span className="line-clamp-2 text-[0.8125rem] leading-tight font-medium">{track.title}</span>
-      {active ? <Equalizer paused={paused} className="text-current" /> : <WavesIcon className="size-4 text-muted-foreground" />}
+      <span className="line-clamp-2 pr-4 text-[0.8125rem] leading-tight font-medium">{track.title}</span>
+      {/* In the corner, so a two-line name is never cut off. */}
+      <span className="absolute right-2.5 bottom-2">
+        {active ? <Equalizer paused={paused} className="text-current" /> : <WavesIcon className="size-3.5 text-muted-foreground" />}
+      </span>
     </Button>
   )
 }

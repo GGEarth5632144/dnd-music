@@ -12,7 +12,7 @@ export type SfxCategory = (typeof SFX_CATEGORIES)[number]
 export const BUSES = ['master', 'music', 'ambience', 'sfx'] as const
 export type Bus = (typeof BUSES)[number]
 
-export const LANGUAGES = ['th', 'en'] as const
+export const LANGUAGES = ['en', 'th'] as const
 export type Language = (typeof LANGUAGES)[number]
 
 export const TAB_ICONS = [
@@ -278,7 +278,7 @@ export type GlobalHotkeyAction = (typeof GLOBAL_HOTKEY_ACTIONS)[number]
 
 export const SettingsSchema = z.object({
   schemaVersion: z.literal(1),
-  /** null = follow the operating system language. */
+  /** null = not chosen yet, which means English (the app's main language). */
   language: z.enum(LANGUAGES).nullable().default(null),
   crossfadeMs: z.number().int().min(0).max(15000).default(3000),
   /** 0 disables auto-leave. */

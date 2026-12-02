@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Language } from '@shared/types'
 import { cn } from 'cn'
 import {
   ArrowSquareOutIcon,
@@ -64,16 +65,15 @@ function GeneralSection() {
       <Group>
         <Row label={t('settings.language')}>
           <Select
-            value={settings.language ?? 'auto'}
-            onValueChange={(v) => void updateSettings({ language: v === 'auto' ? null : (v as 'th' | 'en') })}
+            value={settings.language ?? 'en'}
+            onValueChange={(v) => void updateSettings({ language: v as Language })}
           >
             <SelectTrigger size="sm" className="min-w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent position="popper" align="end">
-              <SelectItem value="auto">{t('settings.languageAuto')}</SelectItem>
-              <SelectItem value="th">ไทย</SelectItem>
               <SelectItem value="en">English</SelectItem>
+              <SelectItem value="th">ไทย</SelectItem>
             </SelectContent>
           </Select>
         </Row>

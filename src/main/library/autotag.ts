@@ -70,15 +70,19 @@ const MOOD_RULES: Record<MoodKey, Rule> = {
   medieval: { en: ['medieval', 'renaissance', 'celtic', 'irish', 'folk', 'lute', 'bard*', 'minstrel*', 'harp*'], th: ['ยุคกลาง', 'เคลติก'] }
 }
 
-const MOOD_LABELS: Record<MoodKey, Record<Language, string>> = {
-  epic: { th: 'มหากาพย์', en: 'epic' },
-  calm: { th: 'สงบ', en: 'calm' },
-  dark: { th: 'มืด', en: 'dark' },
-  happy: { th: 'สนุก', en: 'happy' },
-  action: { th: 'แอคชั่น', en: 'action' },
-  sad: { th: 'เศร้า', en: 'sad' },
-  mysterious: { th: 'ลึกลับ', en: 'mysterious' },
-  medieval: { th: 'ยุคกลาง', en: 'medieval' }
+/**
+ * Mood tags are always stored in English (the app's main language), whatever language the app shows.
+ * Versions before 2.2 stored them in Thai when the app was in Thai; this maps those back (see migrateLibrary).
+ */
+export const THAI_MOOD_TAGS: Record<string, MoodKey> = {
+  มหากาพย์: 'epic',
+  สงบ: 'calm',
+  มืด: 'dark',
+  สนุก: 'happy',
+  แอคชั่น: 'action',
+  เศร้า: 'sad',
+  ลึกลับ: 'mysterious',
+  ยุคกลาง: 'medieval'
 }
 
 const SFX_RULE: Rule = {
@@ -323,7 +327,7 @@ export function suggest(input: SuggestInput): ScanItem['suggestion'] {
   for (const [mood, rule] of Object.entries(MOOD_RULES) as [MoodKey, Rule][]) {
     if (evidence.some((e) => matches(e.text, rule))) moodKeys.add(mood)
   }
-  const tags = [...moodKeys].map((m) => MOOD_LABELS[m][input.language])
+  const tags: string[] = [...moodKeys]
   const genre = input.meta.genre?.trim()
   if (genre && !GENERIC_GENRES.has(genre.toLowerCase()) && genre.length <= 30) tags.push(genre.toLowerCase())
 
