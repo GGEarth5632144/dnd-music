@@ -22,7 +22,6 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@renderer/c
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@renderer/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@renderer/components/ui/input-group'
 import { Label } from '@renderer/components/ui/label'
-import { ScrollArea } from '@renderer/components/ui/scroll-area'
 import { Switch } from '@renderer/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@renderer/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@renderer/components/ui/toggle-group'
@@ -30,6 +29,7 @@ import { call } from '../lib/api'
 import { formatDuration, text } from '../lib/format'
 import { togglePreview } from '../lib/preview'
 import { attempt, succeeded, useStore } from '../lib/store'
+import { SpacerRow, useVirtualRows } from '../lib/virtual-rows'
 import { ContextActions, IconButton, PageTitle, type MenuAction } from '../components/common'
 import { confirmDeleteTrack } from '../components/TrackRow'
 
@@ -62,6 +62,8 @@ export function LibraryPage() {
       (!q || track.title.toLowerCase().includes(q) || track.tags.some((tag) => tag.toLowerCase().includes(q)))
   )
   const hiddenCount = library.tracks.filter((track) => track.hidden).length
+  // A library of a few thousand files stays smooth: only the rows on screen are rendered.
+  const virtual = useVirtualRows(rows.length, { rowRem: 3, headerRem: 2.5 })
 
   // Selection only counts rows that are still visible with the current filters.
   const selectedRows = rows.filter((r) => selected.has(r.id))
@@ -187,11 +189,11 @@ export function LibraryPage() {
             </EmptyContent>
           </Empty>
         ) : (
-          <ScrollArea className="h-full">
-            <Table className="table-fixed">
-              <TableHeader>
+          <div ref={virtual.scrollRef} className="h-full overflow-y-auto">
+            <Table className="table-fixed" containerClassName="overflow-visible">
+              <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-12 pl-5">
+                  <TableHead className="h-10 w-12 pl-5">
                     <Checkbox
                       data-testid="library-select-all"
                       aria-label={t('import.selectAll')}
@@ -199,25 +201,30 @@ export function LibraryPage() {
                       onCheckedChange={() => setSelected(allShownSelected ? new Set() : new Set(rows.map((r) => r.id)))}
                     />
                   </TableHead>
-                  <TableHead>{t('tracks.title')}</TableHead>
-                  <TableHead className="w-28">{t('tracks.kind')}</TableHead>
-                  <TableHead className="w-20 text-right">{t('tracks.duration')}</TableHead>
-                  <TableHead className="w-[24%]">{t('tracks.tabs')}</TableHead>
-                  <TableHead className="w-28">{t('tracks.source')}</TableHead>
-                  <TableHead className="w-36" />
+                  <TableHead className="h-10">{t('tracks.title')}</TableHead>
+                  <TableHead className="h-10 w-28">{t('tracks.kind')}</TableHead>
+                  <TableHead className="h-10 w-20 text-right">{t('tracks.duration')}</TableHead>
+                  <TableHead className="h-10 w-[24%]">{t('tracks.tabs')}</TableHead>
+                  <TableHead className="h-10 w-28">{t('tracks.source')}</TableHead>
+                  <TableHead className="h-10 w-36" />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((track) => {
+                <SpacerRow height={virtual.padTop} />
+                {virtual.items.map((item) => {
+                  const track = rows[item.index]!
                   const isSelected = selected.has(track.id)
                   const items = actions(track)
                   return (
                     <ContextMenu key={track.id}>
                       <ContextMenuTrigger asChild>
                         <TableRow
+                          ref={virtual.measure}
+                          data-index={item.index}
                           data-state={isSelected ? 'selected' : undefined}
                           onDoubleClick={() => openDialog({ type: 'track', trackId: track.id })}
-                          className={cn('group/row', track.hidden && 'opacity-50')}
+                          // One line per track at the density's row height; the cell padding no longer adds to it.
+                          className={cn('group/row h-[var(--row-h)] [&>td]:py-1', track.hidden && 'opacity-50')}
                         >
                           <TableCell className="pl-5">
                             <Checkbox aria-label={track.title} checked={isSelected} onCheckedChange={() => toggle(track.id)} />
@@ -279,9 +286,10 @@ export function LibraryPage() {
                     </ContextMenu>
                   )
                 })}
+                <SpacerRow height={virtual.padBottom} />
               </TableBody>
             </Table>
-          </ScrollArea>
+          </div>
         )}
       </div>
     </div>

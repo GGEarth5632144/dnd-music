@@ -18,6 +18,7 @@ import { call } from '../lib/api'
 import { formatDuration, text } from '../lib/format'
 import { attempt, useStore, type Dialog } from '../lib/store'
 import { codeText } from '../lib/toast'
+import { SpacerRow, useVirtualRows } from '../lib/virtual-rows'
 import { AppDialog } from './AppDialog'
 
 interface Row {
@@ -149,6 +150,8 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
       ),
     [rows, q]
   )
+  // Every row holds inputs and selects; a folder of a thousand files would otherwise mount thousands of them.
+  const virtual = useVirtualRows(visible.length, { rowRem: 4.5, headerRem: 2.5, overscan: 6 })
   const importable = (r: Row): boolean => !r.item.errorCode && !!r.item.hash
   const chosen = rows.filter((r) => r.include && importable(r))
   const shownImportable = visible.filter(importable)
@@ -326,9 +329,9 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
             />
           </div>
 
-          <div className="overflow-hidden rounded-2xl ring-1 ring-border">
-            <Table className="table-fixed">
-              <TableHeader>
+          <div ref={virtual.scrollRef} className="max-h-[calc(100vh-22rem)] min-h-48 overflow-y-auto rounded-2xl ring-1 ring-border">
+            <Table className="table-fixed" containerClassName="overflow-visible">
+              <TableHeader className="sticky top-0 z-10 bg-popover [&_th]:h-10">
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="w-10">
                     <Checkbox
@@ -346,11 +349,18 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visible.map((r) => {
+                <SpacerRow height={virtual.padTop} />
+                {virtual.items.map((item) => {
+                  const r = visible[item.index]!
                   const disabled = !importable(r)
                   const note = r.item.errorCode ? codeText(r.item.errorCode) : r.item.duplicateOf ? t('import.duplicate') : r.item.suggestion.reason
                   return (
-                    <TableRow key={r.item.path} className={cn('align-top', (!r.include || disabled) && 'opacity-50')}>
+                    <TableRow
+                      key={r.item.path}
+                      ref={virtual.measure}
+                      data-index={item.index}
+                      className={cn('align-top', (!r.include || disabled) && 'opacity-50')}
+                    >
                       <TableCell className="pt-3.5">
                         <Checkbox
                           aria-label={r.title}
@@ -400,6 +410,7 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
                     </TableRow>
                   )
                 })}
+                <SpacerRow height={virtual.padBottom} />
               </TableBody>
             </Table>
           </div>

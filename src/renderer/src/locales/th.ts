@@ -86,6 +86,46 @@ export const th = {
     searchResults: 'ผลการค้นหา',
     noResults: 'ไม่พบเพลง'
   },
+  scenes: {
+    new: 'ฉากใหม่',
+    newHint: 'จากที่เล่นอยู่ตอนนี้',
+    emptyHint: 'บันทึกบรรยากาศเป็นฉาก',
+    newDescription: 'ตั้งค่าเริ่มจากเพลงและ ambience ที่เล่นอยู่ตอนนี้ ตั้งชื่อแล้วกดบันทึกได้เลย',
+    edit: 'แก้ไขฉาก',
+    play: 'เล่นฉากนี้',
+    capture: 'ใช้สิ่งที่เล่นอยู่ตอนนี้กับฉากนี้',
+    deleteConfirm: 'ลบฉาก "{{name}}" ใช่ไหม เพลงและเสียงในคลังจะไม่ถูกลบ',
+    tooltip: 'คลิกเพื่อสลับเพลงและเสียงรอบตัวทั้งชุด',
+    name: 'ชื่อฉาก',
+    namePlaceholder: 'เช่น ซุ่มโจมตีในป่า',
+    icon: 'ไอคอน',
+    musicLabel: 'เพลง',
+    music: { tab: 'เล่น playlist', keep: 'เพลงเดิมต่อ', stop: 'หยุดเพลง' },
+    playlist: 'Playlist (tab)',
+    pickPlaylist: 'เลือก tab',
+    songCount: '{{count}} เพลง',
+    startWith: 'เริ่มที่เพลง',
+    startAuto: 'ตามโหมดของ tab ({{mode}})',
+    emptyPlaylistHint: 'tab นี้ยังไม่มีเพลง ฉากจะเล่นแค่เสียงรอบตัวจนกว่าจะเพิ่มเพลงเข้าไป',
+    ambienceLabel: 'เสียงรอบตัว (ambience)',
+    ambienceCount: 'เลือกแล้ว {{count}}/{{max}}',
+    keepAmbience: 'คงเสียงรอบตัวเดิม',
+    keepAmbienceHint: 'เช่นฉากต่อสู้ที่เกิดขึ้นตรงที่ผู้เล่นอยู่ เสียงฝนหรือป่ายังดังต่อ',
+    noAmbience: 'ยังไม่มีไฟล์ ambience ในคลัง',
+    setVolumes: 'ปรับระดับเสียงเมื่อเข้าฉาก',
+    setVolumesHint: 'เสียงเพลงและ ambience จะค่อยๆ เลื่อนไปที่ระดับนี้',
+    hotkey: 'ปุ่มลัด',
+    hotkeyHint: 'กดได้จากทุกโปรแกรม ใช้กับ Stream Deck ได้',
+    hotkeysOff: 'ปุ่มลัดจากทุกโปรแกรมปิดอยู่ เปิดได้ที่ ตั้งค่า > ปุ่มลัด',
+    summary: {
+      keepMusic: 'เพลงเดิม',
+      stopMusic: 'ไม่มีเพลง',
+      noSongs: '{{name}} (ยังไม่มีเพลง)',
+      keepAmbience: 'คงเสียงรอบตัวเดิม',
+      same: 'เดิม',
+      silence: 'ไม่มี ambience'
+    }
+  },
   tracks: {
     title: 'ชื่อเพลง',
     kind: 'ประเภท',
@@ -271,7 +311,9 @@ export const th = {
       showTabIcons: 'ไอคอนบน tab',
       showTags: 'tag ใต้ชื่อเพลง',
       showMixer: 'ตัวปรับเสียงครบ 4 ช่องที่แถบล่าง',
-      showMixerHint: 'ถ้าปิด จะเหลือแค่เสียงรวม ช่องอื่นปรับได้จากปุ่ม mixer'
+      showMixerHint: 'ถ้าปิด จะเหลือแค่เสียงรวม ช่องอื่นปรับได้จากปุ่ม mixer',
+      showScenes: 'แถบฉากด้านบน',
+      showScenesHint: 'การ์ดฉากที่สลับเพลงและ ambience ทั้งชุดในคลิกเดียว'
     },
     playback: {
       fadesTitle: 'การ fade',
@@ -297,6 +339,8 @@ export const th = {
       sfxSlots: 'เล่น SFX ตามเลขปุ่มลัด',
       sfxSlotsHint: 'ปุ่มนี้ + เลข 1-9',
       inAppTitle: 'ใช้ได้เฉพาะในแอป',
+      scenesTitle: 'ฉาก',
+      scenesHint: 'กดแล้วสลับไปฉากนั้นทันที แม้หน้าต่างแอปจะไม่ได้อยู่ด้านหน้า',
       numberKeys: 'กดเลข 1-9 เพื่อเล่น SFX',
       numberKeysHint: 'ตั้งเลขให้ปุ่ม SFX ได้จากปุ่มแก้ไขของแต่ละปุ่ม',
       spaceToPause: 'กด Space เพื่อพัก / เล่นต่อ',
@@ -448,6 +492,7 @@ export const th = {
       notBuiltin: 'คืนค่าได้เฉพาะ tab เริ่มต้น'
     },
     sfx: { notFound: 'ไม่พบ SFX นี้' },
+    scenes: { notFound: 'ไม่พบฉากนี้' },
     playback: { queueEmpty: 'ไม่มีเพลงถัดไป' },
     update: {
       inSession: 'ออกจากห้อง voice ก่อนติดตั้งอัปเดต',

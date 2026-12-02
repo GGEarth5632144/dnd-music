@@ -33,7 +33,9 @@ export const TAB_ICONS = [
   'shield',
   'map',
   'sparkles',
-  'coins'
+  'coins',
+  'storm',
+  'dice'
 ] as const
 export type TabIcon = (typeof TAB_ICONS)[number]
 
@@ -69,6 +71,12 @@ export type LocalizedText = z.infer<typeof LocalizedTextSchema>
 export function resolveText(text: LocalizedText, lang: Language): string {
   return typeof text === 'string' ? text : text[lang]
 }
+
+/** Electron accelerator such as "CommandOrControl+Alt+P"; empty = not bound. */
+export const AcceleratorSchema = z
+  .string()
+  .max(60)
+  .regex(/^$|^((CommandOrControl|Control|Alt|Shift|Super)\+)+([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|Space|Up|Down|Left|Right|Home|End|PageUp|PageDown|Insert|Delete|num[0-9])$/)
 
 export const TrackSchema = z.object({
   id: z.string(),
@@ -123,12 +131,43 @@ export const SfxPadSchema = z.object({
 })
 export type SfxPad = z.infer<typeof SfxPadSchema>
 
+/** What a scene does with the music: play a tab as its playlist, leave the current music alone, or fade it out. */
+export const SCENE_MUSIC = ['tab', 'keep', 'stop'] as const
+export type SceneMusic = (typeof SCENE_MUSIC)[number]
+
+export const SceneVolumesSchema = z.object({ music: z.number().min(0).max(1), ambience: z.number().min(0).max(1) })
+
+/**
+ * A saved mood the DM switches to in one click or one hotkey ("Tavern evening", "Roll initiative"):
+ * a playlist (tab), the ambience loops around it and optionally the music/ambience balance.
+ */
+export const SceneSchema = z.object({
+  id: z.string(),
+  name: LocalizedTextSchema,
+  icon: z.string().default('map'),
+  music: z.enum(SCENE_MUSIC).default('tab'),
+  tabId: z.string().nullable().default(null),
+  /** Track the playlist starts with; null = the tab's own mode decides (shuffle, in order, loop one). */
+  startTrackId: z.string().nullable().default(null),
+  /** true = ambience already playing carries on, e.g. a fight breaks out wherever the party stands. */
+  keepAmbience: z.boolean().default(false),
+  ambienceIds: z.array(z.string()).default([]),
+  /** Levels the scene sets with the mixer's smooth ramp; null = leave the mixer as it is. */
+  volumes: SceneVolumesSchema.nullable().default(null),
+  hotkey: AcceleratorSchema.default(''),
+  createdAt: z.number()
+})
+export type Scene = z.infer<typeof SceneSchema>
+
 export const LibrarySchema = z.object({
   schemaVersion: z.literal(1),
   packVersion: z.number().int().nonnegative().default(0),
   tracks: z.array(TrackSchema).default([]),
   tabs: z.array(TabSchema).default([]),
-  sfxPads: z.array(SfxPadSchema).default([])
+  sfxPads: z.array(SfxPadSchema).default([]),
+  scenes: z.array(SceneSchema).default([]),
+  /** Set once the starter scenes were added, so deleting them all does not bring them back. */
+  scenesSeeded: z.boolean().default(false)
 })
 export type Library = z.infer<typeof LibrarySchema>
 
@@ -172,7 +211,8 @@ export const LayoutSchema = z.object({
   sfxColumns: z.number().int().min(2).max(6).default(3),
   showTabIcons: z.boolean().default(true),
   showTags: z.boolean().default(true),
-  showMixer: z.boolean().default(true)
+  showMixer: z.boolean().default(true),
+  showScenes: z.boolean().default(true)
 })
 export type Layout = z.infer<typeof LayoutSchema>
 
@@ -189,12 +229,6 @@ export const PlaybackSettingsSchema = z.object({
   duckDb: z.number().min(-24).max(0).default(0)
 })
 export type PlaybackSettings = z.infer<typeof PlaybackSettingsSchema>
-
-/** Electron accelerator such as "CommandOrControl+Alt+P"; empty = not bound. */
-export const AcceleratorSchema = z
-  .string()
-  .max(60)
-  .regex(/^$|^((CommandOrControl|Control|Alt|Shift|Super)\+)+([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|Space|Up|Down|Left|Right|Home|End|PageUp|PageDown|Insert|Delete|num[0-9])$/)
 
 export const SFX_MODIFIERS = ['CommandOrControl+Alt', 'CommandOrControl+Shift', 'Alt+Shift'] as const
 
@@ -298,6 +332,8 @@ export interface AppState {
   playback: {
     paused: boolean
     activeTabId: string | null
+    /** Last scene the DM switched to; cleared by Stop, Panic or picking a tab by hand. */
+    activeSceneId: string | null
     music: { trackId: string; positionMs: number; durationMs: number } | null
     ambience: string[]
     sfx: string[]
@@ -321,6 +357,7 @@ export interface LibraryView {
   tracks: Track[]
   tabs: Tab[]
   sfxPads: SfxPad[]
+  scenes: Scene[]
 }
 
 export interface ImportResult {

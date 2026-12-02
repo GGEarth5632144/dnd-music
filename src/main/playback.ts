@@ -37,6 +37,20 @@ export function shuffle<T>(items: readonly T[], random: () => number = Math.rand
   return out
 }
 
+/**
+ * Play order for a tab. With a start track: shuffle plays it first then the rest at random, "in order" keeps the
+ * tab order (starting at that track), loop-one repeats just it. Without one, the mode picks the first track.
+ */
+export function queueFrom(mode: PlaybackMode, ids: string[], start: string | null): string[] {
+  if (start) {
+    if (mode === 'shuffle') return [start, ...shuffle(ids.filter((id) => id !== start))]
+    if (mode === 'sequential') return ids.includes(start) ? ids : [start, ...ids]
+    return [start]
+  }
+  if (mode === 'shuffle') return shuffle(ids)
+  return mode === 'loop_one' ? ids.slice(0, 1) : ids
+}
+
 export type SourceFactory = (input: SourceInput, loop: boolean) => FrameSource
 
 interface MusicSlot {
@@ -61,6 +75,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   private queueIndex = -1
   private mode: PlaybackMode = 'shuffle'
   private activeTabId: string | null = null
+  private activeSceneId: string | null = null
   private readonly ambience = new Map<string, Layer>()
   private sfx: { layer: Layer; padId: string }[] = []
   /** Which track each live layer is decoding, so a track can be released before its file is deleted. */
@@ -104,6 +119,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     return {
       paused: this.userPaused,
       activeTabId: this.activeTabId,
+      activeSceneId: this.activeSceneId,
       music: this.music
         ? { trackId: this.music.trackId, positionMs: this.music.layer.positionMs, durationMs: this.music.durationMs }
         : null,
@@ -122,14 +138,13 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       this.startSfxLayer(track, 1, trackId)
       return this.changed()
     }
+    this.activeSceneId = null
     if (tabId) {
       const tab = this.library.getTab(tabId)
       const ids = this.library.playableMusic(tabId).map((t) => t.id)
       this.mode = tab.mode
       this.activeTabId = tabId
-      if (tab.mode === 'shuffle') this.queue = [trackId, ...shuffle(ids.filter((id) => id !== trackId))]
-      else if (tab.mode === 'sequential') this.queue = ids.includes(trackId) ? ids : [trackId, ...ids]
-      else this.queue = [trackId]
+      this.queue = queueFrom(tab.mode, ids, trackId)
       this.queueIndex = this.queue.indexOf(trackId)
     } else {
       this.mode = 'sequential'
@@ -142,15 +157,48 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
 
   playTab(tabId: string): void {
     const tab = this.library.getTab(tabId)
-    const ids = this.library.playableMusic(tabId).map((t) => t.id)
-    this.mode = tab.mode
-    this.activeTabId = tabId
-    this.queue = tab.mode === 'shuffle' ? shuffle(ids) : tab.mode === 'loop_one' ? ids.slice(0, 1) : ids
-    this.queueIndex = this.queue.length > 0 ? 0 : -1
-    const first = this.queue[0]
-    if (first) this.startMusic(this.library.getTrack(first), this.crossfadeFor(tabId))
-    else this.fadeOutMusic(this.crossfadeFor(tabId))
+    this.startTabMusic(tab.id, null)
     this.setAmbience(tab.ambienceIds)
+    this.activeSceneId = null
+    this.changed()
+  }
+
+  /**
+   * Switches the whole mood at once: the playlist crossfades in, ambience loops that do not belong fade out
+   * and new ones fade in, and the music/ambience levels glide to the scene's balance. Picking the scene that is
+   * already playing keeps the current song instead of jumping to another one.
+   */
+  playScene(sceneId: string): void {
+    const scene = this.library.getScene(sceneId)
+    if (scene.volumes) {
+      const volumes = { ...this.settings.get().volumes, ...scene.volumes }
+      this.core.setVolume('music', volumes.music)
+      this.core.setVolume('ambience', volumes.ambience)
+      this.settings.update({ volumes })
+    }
+    const tab = scene.music === 'tab' && scene.tabId ? this.library.view().tabs.find((t) => t.id === scene.tabId) : undefined
+    if (tab) {
+      const alreadyPlaying =
+        this.activeTabId === tab.id && this.music !== null && (!scene.startTrackId || this.music.trackId === scene.startTrackId)
+      if (!alreadyPlaying) this.startTabMusic(tab.id, scene.startTrackId)
+    } else if (scene.music === 'stop') {
+      this.fadeOutMusic(this.settings.get().playback.stopFadeMs)
+      this.queue = []
+      this.queueIndex = -1
+      this.activeTabId = null
+    }
+    if (!scene.keepAmbience) {
+      this.setAmbience(
+        scene.ambienceIds.filter((id) => {
+          const track = this.library.findTrack(id)
+          return !!track && track.kind === 'ambience' && !track.hidden
+        })
+      )
+    }
+    // Choosing a scene means "play this now", even if the DM had paused.
+    this.userPaused = false
+    this.syncPause()
+    this.activeSceneId = scene.id
     this.changed()
   }
 
@@ -164,6 +212,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.queue = []
     this.queueIndex = -1
     this.activeTabId = null
+    this.activeSceneId = null
     this.changed()
   }
 
@@ -247,6 +296,10 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
 
   /** Keeps playback consistent after library edits (deleted tabs, hidden tracks). */
   reconcile(): void {
+    if (this.activeSceneId && !this.library.view().scenes.some((s) => s.id === this.activeSceneId)) {
+      this.activeSceneId = null
+      this.changed()
+    }
     if (this.activeTabId && !this.library.view().tabs.some((t) => t.id === this.activeTabId)) {
       // The playing tab was deleted: let the current track finish, then stop.
       this.activeTabId = null
@@ -288,8 +341,23 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.queue = []
     this.queueIndex = -1
     this.activeTabId = null
+    this.activeSceneId = null
     this.ambience.clear()
     this.sfx = []
+  }
+
+  /** Queues a tab's music by its mode and crossfades into the first track (or out of the music if it has none). */
+  private startTabMusic(tabId: string, startTrackId: string | null): void {
+    const tab = this.library.getTab(tabId)
+    const ids = this.library.playableMusic(tabId).map((t) => t.id)
+    const start = startTrackId && ids.includes(startTrackId) ? startTrackId : null
+    this.mode = tab.mode
+    this.activeTabId = tabId
+    this.queue = queueFrom(tab.mode, ids, start)
+    this.queueIndex = start ? this.queue.indexOf(start) : this.queue.length > 0 ? 0 : -1
+    const first = this.queue[this.queueIndex]
+    if (first) this.startMusic(this.library.getTrack(first), this.crossfadeFor(tabId))
+    else this.fadeOutMusic(this.crossfadeFor(tabId))
   }
 
   private startMusic(track: Track, crossfadeMs: number): void {

@@ -9,6 +9,8 @@ import {
   type LibraryView,
   type PackCredit,
   type PlaybackMode,
+  type Scene,
+  type SceneMusic,
   type SfxCategory,
   type SfxPad,
   type Tab,
@@ -19,6 +21,7 @@ import { JsonFile } from '../json-file'
 import { logger } from '../logger'
 import type { AppPaths } from '../paths'
 import { applyManifest, loadManifest, resetTabFromManifest, type Manifest } from './manifest'
+import { sanitizeScene, seedStarterScenes } from './scenes'
 
 /**
  * Deletes a file, retrying for a few seconds because Windows refuses to delete a file
@@ -47,6 +50,18 @@ export interface TabPatch {
   ambienceIds?: string[]
 }
 
+export interface ScenePatch {
+  name?: string
+  icon?: string
+  music?: SceneMusic
+  tabId?: string | null
+  startTrackId?: string | null
+  keepAmbience?: boolean
+  ambienceIds?: string[]
+  volumes?: { music: number; ambience: number } | null
+  hotkey?: string
+}
+
 /** In-memory library (tracks, tabs, SFX pads) persisted to library.json. Emits 'changed' after every mutation. */
 export class LibraryService extends EventEmitter<{ changed: [] }> {
   private data: Library
@@ -62,18 +77,24 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
       packVersion: 0,
       tracks: [],
       tabs: [],
-      sfxPads: []
+      sfxPads: [],
+      scenes: [],
+      scenesSeeded: false
     }))
     this.data = this.file.load()
     this.manifest = loadManifest(paths.defaultLibrary)
+    let dirty = false
     if (this.manifest && applyManifest(this.data, this.manifest)) {
       logger.info(`Default pack applied (version ${this.manifest.version})`)
-      this.file.save(this.data)
+      dirty = true
     }
+    // Starter scenes point at the default pack, so they are only added when the pack is there.
+    if (this.manifest && seedStarterScenes(this.data)) dirty = true
+    if (dirty) this.file.save(this.data)
   }
 
   view(): LibraryView {
-    return { tracks: this.data.tracks, tabs: this.data.tabs, sfxPads: this.data.sfxPads }
+    return { tracks: this.data.tracks, tabs: this.data.tabs, sfxPads: this.data.sfxPads, scenes: this.data.scenes }
   }
 
   credits(): PackCredit[] {
@@ -125,6 +146,12 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
     const pad = this.data.sfxPads.find((p) => p.id === id)
     if (!pad) throw new AppError('sfx.notFound')
     return pad
+  }
+
+  getScene(id: string): Scene {
+    const scene = this.data.scenes.find((s) => s.id === id)
+    if (!scene) throw new AppError('scenes.notFound')
+    return scene
   }
 
   padForSlot(slot: number): SfxPad | undefined {
@@ -181,6 +208,7 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
       tab.trackIds = tab.trackIds.filter((t) => t !== id)
       tab.ambienceIds = tab.ambienceIds.filter((t) => t !== id)
     }
+    this.sanitizeScenes()
     deleteFileWithRetry(this.trackPath(track))
     this.changed()
   }
@@ -238,6 +266,7 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
     const tab = this.getTab(id)
     if (tab.source === 'builtin') throw new AppError('tabs.builtinDelete')
     this.data.tabs = this.data.tabs.filter((t) => t.id !== id)
+    this.sanitizeScenes()
     this.changed()
   }
 
@@ -350,6 +379,61 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
       this.data.sfxPads = this.data.sfxPads.filter((p) => p.id !== id)
     }
     this.changed()
+  }
+
+  // ---------- scenes ----------
+
+  createScene(name: string, patch: ScenePatch): Scene {
+    const scene: Scene = {
+      id: randomUUID(),
+      name,
+      icon: 'map',
+      music: 'tab',
+      tabId: null,
+      startTrackId: null,
+      keepAmbience: false,
+      ambienceIds: [],
+      volumes: null,
+      hotkey: '',
+      createdAt: Date.now()
+    }
+    this.data.scenes.push(scene)
+    return this.updateScene(scene.id, patch)
+  }
+
+  updateScene(id: string, patch: ScenePatch): Scene {
+    const index = this.data.scenes.findIndex((s) => s.id === id)
+    const current = this.data.scenes[index]
+    if (!current) throw new AppError('scenes.notFound')
+    const defined = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as ScenePatch
+    const next = sanitizeScene({ ...current, ...defined }, this.data)
+    if (next.hotkey) {
+      // One key, one scene: taking a key from another scene clears it there (like SFX quick slots).
+      for (const other of this.data.scenes) {
+        if (other.id !== id && other.hotkey.toLowerCase() === next.hotkey.toLowerCase()) other.hotkey = ''
+      }
+    }
+    this.data.scenes[index] = next
+    this.changed()
+    return next
+  }
+
+  deleteScene(id: string): void {
+    this.getScene(id)
+    this.data.scenes = this.data.scenes.filter((s) => s.id !== id)
+    this.changed()
+  }
+
+  reorderScenes(ids: string[]): void {
+    const byId = new Map(this.data.scenes.map((s) => [s.id, s]))
+    const ordered = ids.map((id) => byId.get(id)).filter((s): s is Scene => !!s)
+    const rest = this.data.scenes.filter((s) => !ids.includes(s.id))
+    this.data.scenes = [...new Set([...ordered, ...rest])]
+    this.changed()
+  }
+
+  private sanitizeScenes(): void {
+    this.data.scenes = this.data.scenes.map((scene) => sanitizeScene(scene, this.data))
   }
 
   private changed(): void {

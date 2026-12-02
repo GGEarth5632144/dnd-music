@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { cn } from 'cn'
 import { useStore } from '../lib/store'
 import { NowPlaying } from '../components/NowPlaying'
+import { SceneBar } from '../components/SceneBar'
 import { SfxBoard } from '../components/SfxBoard'
 import { TabBar } from '../components/TabBar'
 import { TabPanel } from '../components/TabPanel'
@@ -13,7 +14,7 @@ export function Console() {
   const selectedTabId = useStore((s) => s.selectedTabId)
   const showHidden = useStore((s) => s.showHiddenTabs)
   const selectTab = useStore((s) => s.selectTab)
-  const { sfxPanel, sfxColumns } = useStore((s) => s.settings!.layout)
+  const { sfxPanel, sfxColumns, showScenes } = useStore((s) => s.settings!.layout)
 
   // Keep a valid tab selected after deletes, hides or on first load.
   useEffect(() => {
@@ -27,6 +28,7 @@ export function Console() {
 
   return (
     <div className="flex h-full flex-col">
+      {showScenes && <SceneBar />}
       <TabBar />
       <div className={cn('flex min-h-0 flex-1 gap-3 px-3 pb-3', sfxPanel === 'bottom' && 'flex-col', sfxPanel === 'left' && 'flex-row-reverse')}>
         <div className={cn(CARD, 'min-w-0 flex-1')}>

@@ -51,7 +51,7 @@ describe('SFX ducking', () => {
 })
 
 describe('global hotkeys', () => {
-  const actions = (): HotkeyActions => ({ pause: vi.fn(), panic: vi.fn(), next: vi.fn(), stop: vi.fn(), sfx: vi.fn() })
+  const actions = (): HotkeyActions => ({ pause: vi.fn(), panic: vi.fn(), next: vi.fn(), stop: vi.fn(), sfx: vi.fn(), scene: vi.fn() })
 
   it('binds the defaults plus nine SFX slots, skipping empty actions', () => {
     const bindings = hotkeyBindings(HotkeysSchema.parse({}), actions())

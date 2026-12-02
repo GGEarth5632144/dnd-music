@@ -30,6 +30,7 @@
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
     "@noble/ciphers": "^2.4.0",
+    "@tanstack/react-virtual": "^3.14.31",
     "discord.js": "^14.28.1",
     "electron-log": "^5.4.4",
     "electron-updater": "^6.8.11",

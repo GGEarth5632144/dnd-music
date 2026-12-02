@@ -12,6 +12,7 @@ export type Dialog =
   | { type: 'track'; trackId: string }
   | { type: 'pad'; padId: string }
   | { type: 'move'; trackIds: string[]; fromTabId: string | null }
+  | { type: 'scene'; sceneId: string | null }
   | { type: 'confirm'; message: string; danger?: boolean; confirmLabel?: string; onConfirm: () => void | Promise<void> }
 
 interface Store {

@@ -191,6 +191,12 @@ export function LayoutSection() {
         />
       </Group>
       <Group title={t('settings.layout.showTitle')}>
+        <SwitchRow
+          label={t('settings.layout.showScenes')}
+          hint={t('settings.layout.showScenesHint')}
+          checked={l.showScenes}
+          onChange={(showScenes) => set({ showScenes })}
+        />
         <SwitchRow label={t('settings.layout.showTabIcons')} checked={l.showTabIcons} onChange={(showTabIcons) => set({ showTabIcons })} />
         <SwitchRow label={t('settings.layout.showTags')} checked={l.showTags} onChange={(showTags) => set({ showTags })} />
         <SwitchRow

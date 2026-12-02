@@ -26,6 +26,7 @@ import { attempt, useStore, type Dialog as DialogState } from '../lib/store'
 import { AppDialog } from './AppDialog'
 import { ImportReview } from './ImportReview'
 import { MoveDialog } from './MoveDialog'
+import { SceneDialog } from './SceneDialog'
 
 export function Dialogs() {
   const dialog = useStore((s) => s.dialog)
@@ -44,6 +45,8 @@ export function Dialogs() {
       return <ConfirmDialog dialog={dialog} onClose={close} />
     case 'move':
       return <MoveDialog dialog={dialog} onClose={close} />
+    case 'scene':
+      return <SceneDialog sceneId={dialog.sceneId} onClose={close} />
   }
 }
 
@@ -183,7 +186,7 @@ function TabDialog({ tabId, onClose }: { tabId: string | null; onClose: () => vo
         </Field>
         <Field>
           <FieldLabel>{t('tabs.icon')}</FieldLabel>
-          <ToggleGroup type="single" spacing={1} value={icon} onValueChange={(v) => v && setIcon(v)} className="grid w-full grid-cols-9">
+          <ToggleGroup type="single" spacing={1} value={icon} onValueChange={(v) => v && setIcon(v)} className="grid w-full grid-cols-10">
             {TAB_ICON_LIST.map(({ name: iconName, Icon }) => (
               <ToggleGroupItem
                 key={iconName}

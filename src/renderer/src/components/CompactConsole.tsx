@@ -8,6 +8,7 @@ import { tabIcon } from '../lib/icons'
 import { attempt, useStore } from '../lib/store'
 import { Equalizer, IconButton } from './common'
 import { BusSlider, MixerPopover, NowPlayingInfo, PanicButton, PlaybackProgress, Transport } from './NowPlaying'
+import { SceneBar } from './SceneBar'
 import { SfxBoard } from './SfxBoard'
 import { WINDOW_CONTROLS_SPACE, setWindowMode } from './TopBar'
 import { VoiceControl } from './VoiceControl'
@@ -19,6 +20,7 @@ export function CompactConsole() {
   const lang = useStore((s) => s.app!.language)
   const { activeTabId, paused } = useStore((s) => s.app!.playback)
   const alwaysOnTop = useStore((s) => s.settings!.alwaysOnTop)
+  const showScenes = useStore((s) => s.settings!.layout.showScenes)
 
   return (
     <div className="flex h-full flex-col">
@@ -37,6 +39,7 @@ export function CompactConsole() {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2">
+        {showScenes && <SceneBar compact />}
         <div className="grid shrink-0 grid-cols-3 gap-1.5 rounded-3xl bg-card p-2 ring-1 ring-foreground/5">
           {tabs
             .filter((tab) => !tab.hidden)

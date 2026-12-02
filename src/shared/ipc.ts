@@ -1,13 +1,17 @@
 import { z } from 'zod'
 import {
+  AcceleratorSchema,
   AppearanceSchema,
   BUSES,
   HotkeysSchema,
   LANGUAGES,
   LayoutSchema,
+  MAX_AMBIENCE_LAYERS,
   PlaybackSettingsSchema,
   PLAYBACK_MODES,
   QUICK_SLOTS,
+  SCENE_MUSIC,
+  SceneVolumesSchema,
   SFX_CATEGORIES,
   TRACK_KINDS,
   type AppState,
@@ -18,6 +22,7 @@ import {
   type LibraryView,
   type PackCredit,
   type ScanResult,
+  type Scene,
   type Settings,
   type SfxPad,
   type StartupUpdateResult,
@@ -26,6 +31,17 @@ import {
 
 const id = z.string().min(1).max(100)
 const name = z.string().trim().min(1).max(60)
+
+const sceneFields = {
+  icon: z.string().max(30).optional(),
+  music: z.enum(SCENE_MUSIC).optional(),
+  tabId: id.nullable().optional(),
+  startTrackId: id.nullable().optional(),
+  keepAmbience: z.boolean().optional(),
+  ambienceIds: z.array(id).max(MAX_AMBIENCE_LAYERS).optional(),
+  volumes: SceneVolumesSchema.nullable().optional(),
+  hotkey: AcceleratorSchema.optional()
+}
 
 /** Input schema for every invoke channel. The main process validates every call against these. */
 export const ipcSchemas = {
@@ -124,8 +140,14 @@ export const ipcSchemas = {
   }),
   'sfx.deletePad': z.object({ id }),
 
+  'scenes.create': z.object({ name, ...sceneFields }),
+  'scenes.update': z.object({ id, name: name.optional(), ...sceneFields }),
+  'scenes.delete': z.object({ id }),
+  'scenes.reorder': z.object({ ids: z.array(id) }),
+
   'playback.playTrack': z.object({ trackId: id, tabId: id.nullable() }),
   'playback.playTab': z.object({ tabId: id }),
+  'playback.playScene': z.object({ sceneId: id }),
   'playback.next': z.undefined(),
   'playback.stop': z.undefined(),
   'playback.pause': z.undefined(),
@@ -198,8 +220,13 @@ export interface IpcOutputs {
   'library.tagTracks': void
   'sfx.updatePad': SfxPad
   'sfx.deletePad': void
+  'scenes.create': Scene
+  'scenes.update': Scene
+  'scenes.delete': void
+  'scenes.reorder': void
   'playback.playTrack': void
   'playback.playTab': void
+  'playback.playScene': void
   'playback.next': void
   'playback.stop': void
   'playback.pause': void

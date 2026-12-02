@@ -104,9 +104,13 @@ function run(): void {
     playback.on('changed', pushState)
     bot.on('toast', toast)
     voice.on('toast', toast)
+    // Scene hotkeys live in the library, so a scene edit re-registers the global shortcuts when its key changed.
+    const sceneKeys = (): string => library.view().scenes.map((s) => `${s.id}=${s.hotkey}`).join('|')
+    let registeredSceneKeys = sceneKeys()
     library.on('changed', () => {
       playback.reconcile()
       pushLibrary()
+      if (sceneKeys() !== registeredSceneKeys) applyHotkeys()
     })
 
     const safely = (label: string, action: () => void) => (): void => {
@@ -118,6 +122,8 @@ function run(): void {
     }
     const applyHotkeys = (): void => {
       const current = settings.get()
+      registeredSceneKeys = sceneKeys()
+      const scenes = library.view().scenes.map(({ id, hotkey }) => ({ id, hotkey }))
       const failed = registerGlobalHotkeys(current.globalHotkeys, current.hotkeys, {
         sfx: (slot) => {
           const pad = library.padForSlot(slot)
@@ -126,8 +132,9 @@ function run(): void {
         pause: safely('pause', () => (playback.snapshot().paused ? playback.resume() : playback.pause())),
         panic: safely('panic', () => playback.panic()),
         next: safely('next', () => playback.next()),
-        stop: safely('stop', () => playback.stop())
-      })
+        stop: safely('stop', () => playback.stop()),
+        scene: (sceneId) => safely('scene', () => playback.playScene(sceneId))()
+      }, scenes)
       if (failed.length > 0) toast({ level: 'error', code: 'hotkeys.conflict', params: { keys: failed.join(', ') } })
     }
 
@@ -248,8 +255,14 @@ function run(): void {
       'sfx.updatePad': ({ id, ...patch }) => library.updatePad(id, patch),
       'sfx.deletePad': ({ id }) => library.deletePad(id),
 
+      'scenes.create': ({ name, ...patch }) => library.createScene(name, patch),
+      'scenes.update': ({ id, ...patch }) => library.updateScene(id, patch),
+      'scenes.delete': ({ id }) => library.deleteScene(id),
+      'scenes.reorder': ({ ids }) => library.reorderScenes(ids),
+
       'playback.playTrack': ({ trackId, tabId }) => playback.playTrack(trackId, tabId),
       'playback.playTab': ({ tabId }) => playback.playTab(tabId),
+      'playback.playScene': ({ sceneId }) => playback.playScene(sceneId),
       'playback.next': () => playback.next(),
       'playback.stop': () => playback.stop(),
       'playback.pause': () => playback.pause(),

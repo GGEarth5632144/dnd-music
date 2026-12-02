@@ -6,10 +6,13 @@ A free Windows soundboard for tabletop game masters. It plays music, ambience an
 
 ## ทำอะไรได้บ้าง
 
-- แบ่งเพลงเป็น tab ตามสถานที่ (เมือง, ร้านค้า, โรงเตี๊ยม, เดินทาง, ดันเจี้ยน, ต่อสู้, บอส, ลึกลับ, พักผ่อน) และสร้าง tab เองได้
-- เล่นทั้ง tab แบบสุ่มหรือเรียงลำดับ พร้อม crossfade เวลาสลับฉาก
-- เปิดเสียงบรรยากาศ (ฝน ลม กองไฟ ถ้ำ) ซ้อนได้ 3 เสียง และกด SFX ซ้อนทับเพลงได้ 4 เสียง
-- ปุ่มลัด `1`-`9` ในแอป และ `Ctrl+Alt+1`-`9` จากโปรแกรมไหนก็ได้
+- **ฉาก (Scenes):** บันทึกชุด "playlist + เสียงบรรยากาศ + ระดับเสียง" แล้วกดการ์ดเดียว (หรือปุ่มลัด) เพื่อสลับทั้งชุดพร้อม crossfade เช่น โรงเตี๊ยม → ป่า → ทอยลำดับต่อสู้ มีฉากตั้งต้นให้ 7 ฉาก
+- แบ่งเพลงเป็น tab ตามสถานที่ (เมือง, ร้านค้า, โรงเตี๊ยม, กิลด์, เดินทาง, ดันเจี้ยน, ต่อสู้, บอส, ลึกลับ, พักผ่อน) และสร้าง tab เองได้
+- เล่นทั้ง tab แบบสุ่ม เรียงลำดับ หรือวนเพลงเดียว พร้อม crossfade
+- เปิดเสียงบรรยากาศ (ฝน ลม กองไฟ ถ้ำ) ซ้อนได้ 3 เสียง และกด SFX ซ้อนทับเพลงได้หลายเสียง
+- ลากทั้งโฟลเดอร์เข้าแอป แอปเดาชื่อ ประเภท tab และแท็กให้ ตรวจแก้ได้ก่อนนำเข้า
+- ปุ่มลัด `1`-`9` ในแอป และปุ่มลัดจากโปรแกรมไหนก็ได้ (ตั้งเองได้ทุกปุ่ม ใช้กับ Stream Deck ได้)
+- ปรับหน้าตาได้: ธีม สีหลัก ขนาด UI ความแน่น ตำแหน่งแผง SFX
 - ฟังตัวอย่างในหูฟังของ DM ก่อนปล่อยให้ผู้เล่นได้ยิน
 - โหมดย่อหน้าต่างและปักไว้บนสุด สำหรับคนที่ใช้จอเดียว
 - อัปเดตตัวเองอัตโนมัติจาก GitHub Releases (ติดตั้งตอนปิดแอปเท่านั้น)
@@ -24,14 +27,14 @@ A free Windows soundboard for tabletop game masters. It plays music, ambience an
 
 1. เปิดแอป (bot จะออนไลน์ทันที)
 2. เข้าห้อง voice ใน Discord แล้วพิมพ์ `/join` หรือกด "เข้าห้องที่ฉันอยู่" ในแอป
-3. เลือก tab แล้วกดเพลง, ambience หรือ SFX
+3. กดการ์ดฉากด้านบนเพื่อสลับบรรยากาศ หรือเลือก tab แล้วกดเพลง, ambience หรือ SFX เอง
 4. จบด้วย `/leave`, kick bot หรือปิดแอป
 
 ## ความปลอดภัยและข้อมูล
 
 - Bot token ถูกเข้ารหัสด้วย Windows DPAPI (Electron `safeStorage`) และไม่ถูกเขียนลง log
 - คำสั่ง `/join` และ `/leave` ใช้ได้เฉพาะเจ้าของ bot และ role ที่เลือกในหน้าตั้งค่า
-- คลังเพลงเก็บที่ `%LOCALAPPDATA%\DND Music\Library` (ไม่ถูก OneDrive sync) สำรองข้อมูลได้โดย copy ทั้งโฟลเดอร์
+- คลังเพลงเก็บที่ `%LOCALAPPDATA%\DND Music\Library` (ไม่ถูก OneDrive sync) ย้ายไปไดรฟ์อื่นได้ที่ ตั้งค่า > พื้นที่เก็บข้อมูล และสำรองข้อมูลได้โดย copy ทั้งโฟลเดอร์
 - แอปไม่เก็บสถิติการใช้งานและไม่มี server กลาง
 
 ## สำหรับนักพัฒนา
@@ -53,7 +56,7 @@ npm run dist         # สร้างตัวติดตั้งใน dist/
 | `src/main` | Electron main process: Discord bot, voice, audio mixer, library, IPC |
 | `src/main/audio` | ffmpeg decoder, mixer (crossfade, layers, limiter), Opus stream |
 | `src/preload` | bridge ที่อนุญาตเฉพาะ channel ที่กำหนด |
-| `src/renderer` | React UI (Tailwind, Zustand, i18n ไทย/อังกฤษ) |
+| `src/renderer` | React UI (shadcn/ui, Tailwind, Phosphor icons, Zustand, i18n ไทย/อังกฤษ) |
 | `src/shared` | type และ zod schema ของ IPC ที่ใช้ร่วมกัน |
 | `resources/default-library` | ชุดเสียงตั้งต้น + `manifest.json` + `CREDITS.md` |
 | `scripts/build-pack.mjs` | สร้างชุดเสียงตั้งต้นใหม่ |

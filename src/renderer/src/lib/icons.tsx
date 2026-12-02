@@ -1,8 +1,10 @@
 import {
   BeerSteinIcon,
   CastleTurretIcon,
+  CloudLightningIcon,
   CoinsIcon,
   CrownIcon,
+  DiceFiveIcon,
   FlameIcon,
   GhostIcon,
   MapTrifoldIcon,
@@ -39,7 +41,9 @@ const ICONS: Record<TabIcon, Icon> = {
   shield: ShieldIcon,
   map: MapTrifoldIcon,
   sparkles: SparkleIcon,
-  coins: CoinsIcon
+  coins: CoinsIcon,
+  storm: CloudLightningIcon,
+  dice: DiceFiveIcon
 }
 
 export function tabIcon(name: string): Icon {

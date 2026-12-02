@@ -90,6 +90,46 @@ export const en: Shape<typeof th> = {
     searchResults: 'Search results',
     noResults: 'No tracks found'
   },
+  scenes: {
+    new: 'New scene',
+    newHint: 'From what is playing now',
+    emptyHint: 'Save the mood as a scene',
+    newDescription: 'Starts from the music and ambience playing now. Name it and save.',
+    edit: 'Edit scene',
+    play: 'Play this scene',
+    capture: 'Use what is playing now for this scene',
+    deleteConfirm: 'Delete the scene "{{name}}"? The music and sounds stay in your library.',
+    tooltip: 'Click to switch music and ambience in one go',
+    name: 'Scene name',
+    namePlaceholder: 'e.g. Ambush in the woods',
+    icon: 'Icon',
+    musicLabel: 'Music',
+    music: { tab: 'Play a playlist', keep: 'Keep current music', stop: 'Stop music' },
+    playlist: 'Playlist (tab)',
+    pickPlaylist: 'Choose a tab',
+    songCount: '{{count}} songs',
+    startWith: 'Start with',
+    startAuto: 'Tab mode ({{mode}})',
+    emptyPlaylistHint: 'This tab has no music yet; the scene plays only its ambience until you add songs.',
+    ambienceLabel: 'Ambience',
+    ambienceCount: '{{count}}/{{max}} selected',
+    keepAmbience: 'Keep the current ambience',
+    keepAmbienceHint: 'For a fight that breaks out where the party is: the rain or forest keeps going.',
+    noAmbience: 'No ambience files in your library yet',
+    setVolumes: 'Set levels when the scene starts',
+    setVolumesHint: 'Music and ambience glide to these levels',
+    hotkey: 'Hotkey',
+    hotkeyHint: 'Works from any program, including a Stream Deck',
+    hotkeysOff: 'Global hotkeys are off. Turn them on in Settings > Hotkeys.',
+    summary: {
+      keepMusic: 'Current music',
+      stopMusic: 'No music',
+      noSongs: '{{name}} (no songs yet)',
+      keepAmbience: 'Keeps the current ambience',
+      same: 'same',
+      silence: 'No ambience'
+    }
+  },
   tracks: {
     title: 'Title',
     kind: 'Type',
@@ -275,7 +315,9 @@ export const en: Shape<typeof th> = {
       showTabIcons: 'Icons on tabs',
       showTags: 'Tags under track titles',
       showMixer: 'All four faders in the player bar',
-      showMixerHint: 'When off, only the master fader shows; the mixer button opens the rest'
+      showMixerHint: 'When off, only the master fader shows; the mixer button opens the rest',
+      showScenes: 'Scene bar at the top',
+      showScenesHint: 'Cards that switch music and ambience together in one click'
     },
     playback: {
       fadesTitle: 'Fades',
@@ -301,6 +343,8 @@ export const en: Shape<typeof th> = {
       sfxSlots: 'Play SFX by slot number',
       sfxSlotsHint: 'This key + 1-9',
       inAppTitle: 'Only inside the app',
+      scenesTitle: 'Scenes',
+      scenesHint: 'Switches to the scene at once, even when the app is in the background',
       numberKeys: 'Number keys 1-9 play SFX',
       numberKeysHint: 'Give a pad its number from the pad edit button',
       spaceToPause: 'Space pauses / resumes',
@@ -452,6 +496,7 @@ export const en: Shape<typeof th> = {
       notBuiltin: 'Only default tabs can be reset'
     },
     sfx: { notFound: 'Sound effect not found' },
+    scenes: { notFound: 'Scene not found' },
     playback: { queueEmpty: 'There is no next track' },
     update: {
       inSession: 'Leave the voice channel before installing the update',

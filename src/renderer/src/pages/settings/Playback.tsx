@@ -1,7 +1,6 @@
-import { useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from 'cn'
-import { ArrowCounterClockwiseIcon, KeyboardIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowCounterClockwiseIcon, KeyboardIcon } from '@phosphor-icons/react'
 import {
   GLOBAL_HOTKEY_ACTIONS,
   HotkeysSchema,
@@ -13,9 +12,12 @@ import {
 } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@renderer/components/ui/select'
-import { acceleratorKeys, toAccelerator } from '../../lib/format'
-import { patchGroup, updateSettings, useStore } from '../../lib/store'
-import { Group, IconButton, Row, Shortcut } from '../../components/common'
+import { call } from '../../lib/api'
+import { acceleratorKeys, text } from '../../lib/format'
+import { tabIcon } from '../../lib/icons'
+import { attempt, patchGroup, updateSettings, useStore } from '../../lib/store'
+import { Group, Row, Shortcut } from '../../components/common'
+import { HotkeyRecorder, hotkeysInUse } from '../../components/HotkeyRecorder'
 import { SegmentRow, SliderRow, SwitchRow, seconds } from './controls'
 
 export function PlaybackSection() {
@@ -98,74 +100,15 @@ export function PlaybackSection() {
   )
 }
 
-function HotkeyRecorder({ value, onChange, conflicts }: { value: string; onChange: (accelerator: string) => void; conflicts: string[] }) {
-  const { t } = useTranslation()
-  const [recording, setRecording] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>): void => {
-    if (!recording) return
-    // Keep the key away from the in-app shortcuts (numbers, Space) listening on window.
-    e.preventDefault()
-    e.stopPropagation()
-    if (e.key === 'Escape') {
-      setRecording(false)
-      return
-    }
-    if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return
-    const accelerator = toAccelerator(e.nativeEvent)
-    if (!accelerator) {
-      setError(t('settings.hotkeys.needModifier'))
-      return
-    }
-    if (conflicts.some((c) => c.toLowerCase() === accelerator.toLowerCase())) {
-      setError(t('settings.hotkeys.inUse', { keys: acceleratorKeys(accelerator).join('+') }))
-      return
-    }
-    setError(null)
-    setRecording(false)
-    onChange(accelerator)
-  }
-
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex items-center gap-1">
-        <Button
-          variant={recording ? 'default' : 'secondary'}
-          size="sm"
-          className={cn('min-w-36 justify-center', recording && 'animate-pulse')}
-          onClick={() => {
-            setError(null)
-            setRecording(!recording)
-          }}
-          onBlur={() => setRecording(false)}
-          onKeyDown={onKeyDown}
-        >
-          {recording ? (
-            t('settings.hotkeys.pressKeys')
-          ) : value ? (
-            <Shortcut accelerator={value} />
-          ) : (
-            <span className="text-muted-foreground">{t('settings.hotkeys.notSet')}</span>
-          )}
-        </Button>
-        <IconButton icon={XIcon} size="icon-sm" label={t('settings.hotkeys.clear')} disabled={!value} onClick={() => onChange('')} />
-      </div>
-      {error && <span className="text-xs text-destructive">{error}</span>}
-    </div>
-  )
-}
-
 export function HotkeysSection() {
   const { t } = useTranslation()
   const enabled = useStore((s) => s.settings!.globalHotkeys)
-  const h = useStore((s) => s.settings!.hotkeys)
+  const settings = useStore((s) => s.settings)!
+  const scenes = useStore((s) => s.library!.scenes)
+  const lang = useStore((s) => s.app!.language)
+  const h = settings.hotkeys
   const set = (patch: Partial<Hotkeys>): void => patchGroup('hotkeys', patch)
-  const sfxKeys = Array.from({ length: 9 }, (_, i) => `${h.sfxModifier}+${i + 1}`)
-  const conflictsFor = (action: GlobalHotkeyAction): string[] => [
-    ...GLOBAL_HOTKEY_ACTIONS.filter((a) => a !== action).map((a) => h[a]).filter(Boolean),
-    ...sfxKeys
-  ]
+  const conflictsFor = (action: GlobalHotkeyAction): string[] => hotkeysInUse(settings, scenes, { action })
 
   return (
     <div className="space-y-8">
@@ -194,6 +137,32 @@ export function HotkeysSection() {
           </Select>
         </Row>
       </Group>
+
+      {scenes.length > 0 && (
+        <Group title={t('settings.hotkeys.scenesTitle')} footer={t('settings.hotkeys.scenesHint')}>
+          {scenes.map((scene) => {
+            const SceneIcon = tabIcon(scene.icon)
+            return (
+              <Row
+                key={scene.id}
+                label={
+                  <span className="flex items-center gap-2">
+                    <SceneIcon className="size-4 text-muted-foreground" />
+                    {text(scene.name, lang)}
+                  </span>
+                }
+                className={cn(!enabled && 'opacity-50')}
+              >
+                <HotkeyRecorder
+                  value={scene.hotkey}
+                  conflicts={hotkeysInUse(settings, scenes, { sceneId: scene.id })}
+                  onChange={(hotkey) => void attempt(call('scenes.update', { id: scene.id, hotkey }))}
+                />
+              </Row>
+            )
+          })}
+        </Group>
+      )}
 
       <Group title={t('settings.hotkeys.inAppTitle')}>
         <SwitchRow label={t('settings.hotkeys.numberKeys')} hint={t('settings.hotkeys.numberKeysHint')} checked={h.numberKeys} onChange={(numberKeys) => set({ numberKeys })} />
