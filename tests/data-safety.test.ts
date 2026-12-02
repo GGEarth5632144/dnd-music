@@ -163,6 +163,32 @@ describe('updating from 2.0.1', () => {
     expect(all).toHaveLength(5)
     expect(all.some((b) => b.reason === 'update')).toBe(true)
   })
+
+  it('restores the oldest backup even when the safety copy prunes it (2.1.1 fix)', () => {
+    const paths = pathsFor()
+    writeJson(paths.libraryFile, { ...(v201Library() as object), schemaVersion: 2, scenes: [] })
+    writeJson(paths.settingsFile, { ...(v201Settings() as object), crossfadeMs: 1111 })
+    const oldest = createBackup(paths, 'manual', '2.1.0', 1000)!
+    writeJson(paths.settingsFile, { ...(v201Settings() as object), crossfadeMs: 2222 })
+    for (let i = 0; i < 4; i++) createBackup(paths, 'manual', '2.1.0', 2000 + i)
+    expect(listBackups(paths)).toHaveLength(5)
+    restoreBackup(paths, oldest.id, '2.1.0')
+    expect(JSON.parse(readFileSync(paths.settingsFile, 'utf8')).crossfadeMs).toBe(1111)
+  })
+
+  it('keeps the last backup an older version can read, after a later update and many more backups (2.1.1 fix)', () => {
+    const paths = pathsFor()
+    writeJson(paths.libraryFile, v201Library())
+    writeJson(paths.settingsFile, v201Settings())
+    const forRollback = backupOnVersionChange(paths, '2.1.0')!
+    new LibraryService(paths).updateScene('s-keep', { hotkey: '' }) // written back in the new format
+    writeJson(paths.libraryFile, migrateLibrary(v201Library()))
+    backupOnVersionChange(paths, '2.1.1')
+    for (let i = 0; i < 8; i++) createBackup(paths, 'manual', '2.1.1', Date.now() + 1000 + i)
+    const ids = listBackups(paths).map((b) => b.id)
+    expect(ids).toHaveLength(5)
+    expect(ids).toContain(forRollback.id)
+  })
 })
 
 describe('damaged files', () => {
@@ -186,6 +212,9 @@ describe('damaged files', () => {
     expect(settings.loadIssue).toMatchObject({ kind: 'salvaged', dropped: 2 })
     expect(settings.get()).toMatchObject({ language: 'th', crossfadeMs: 3000, dmRoleIds: ['123'] })
     expect(settings.get().appearance.accent).toBe('indigo')
+    // Written back at once, so the next start shows no notice and keeps no second copy (2.1.1 fix).
+    expect(new SettingsService(paths).loadIssue).toBeNull()
+    expect(readdirSync(join(work, 'appdata')).filter((f) => f.startsWith('settings.json.unreadable-'))).toHaveLength(1)
   })
 
   it('keeps a file that is not JSON at all aside and starts fresh', () => {
@@ -234,6 +263,11 @@ describe('export and import', () => {
     expect(merged.tracks.some((t) => t.id === 'song-b')).toBe(false)
     expect(merged.tracks.some((t) => t.id === 'mine')).toBe(true)
     expect(merged.tabs.find((t) => t.id === 'tab-fight')?.trackIds).toEqual(['song-a'])
+    // Scenes drop what did not come across: song-b was the Duel's first song and the Loop's only song,
+    // and the rain loop is gone too (2.1.1 fix).
+    const scene = (id: string) => merged.scenes.find((s) => s.id === id)!
+    expect(scene('s-start')).toMatchObject({ queue: [], then: 'sequential', tabId: 'tab-fight', ambienceIds: [] })
+    expect(scene('s-loop')).toMatchObject({ musicMode: 'keep', queue: [] })
   })
 
   it('keeps this PC\'s device, startup and Discord role settings', () => {

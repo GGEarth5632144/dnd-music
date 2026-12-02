@@ -454,6 +454,9 @@ function run(): void {
     // Automated smoke test hook: DND_MUSIC_CAPTURE=<png path> renders the UI, saves a screenshot and exits.
     // DND_MUSIC_CAPTURE_CLICK=<data-testid> clicks one element first (for example to skip the setup wizard).
     // DND_MUSIC_CAPTURE_SCROLL=<data-testid> scrolls one element into view just before the screenshot.
+    // DND_MUSIC_CAPTURE_HITTEST=<data-testid,...> checks that a real click at each element's centre reaches it
+    // (CAPTURE_CLICK sends events straight to the element, so it cannot see an overlay that swallows clicks).
+    // The result is written next to the screenshot as <png>.hits.json.
     const capturePath = process.env.DND_MUSIC_CAPTURE
     if (capturePath) {
       const clickIds = (process.env.DND_MUSIC_CAPTURE_CLICK ?? '')
@@ -480,8 +483,23 @@ function run(): void {
           const scrolled = scrollId
             ? win?.webContents.executeJavaScript(`document.querySelector('[data-testid="${scrollId}"]')?.scrollIntoView({ block: 'start' })`)
             : Promise.resolve()
+          const hitIds = (process.env.DND_MUSIC_CAPTURE_HITTEST ?? '')
+            .split(',')
+            .map((id) => id.replace(/[^\w-]/g, ''))
+            .filter(Boolean)
           void Promise.resolve(scrolled)
             .then(() => new Promise((resolve) => setTimeout(resolve, 300)))
+            .then(() =>
+              hitIds.length === 0
+                ? undefined
+                : win?.webContents.executeJavaScript(
+                    `${JSON.stringify(hitIds)}.map((id) => { const el = document.querySelector('[data-testid="' + id + '"]');` +
+                      ` if (!el) return { id, result: 'missing' }; const r = el.getBoundingClientRect();` +
+                      ` const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);` +
+                      ` return { id, result: top && el.contains(top) ? 'clickable' : 'covered by ' + (top ? top.outerHTML.slice(0, 80) : 'nothing') } })`
+                  )
+            )
+            .then((hits) => hits && writeFileSync(`${capturePath}.hits.json`, JSON.stringify(hits, null, 2)))
             .then(() => win?.capturePage())
             .then((image) => image && writeFileSync(capturePath, image.toPNG()))
             .catch((error: unknown) => logger.error('Capture failed', error))

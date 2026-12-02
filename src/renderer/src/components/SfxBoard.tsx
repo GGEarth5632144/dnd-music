@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from 'cn'
 import { LightningIcon, PencilSimpleIcon, UploadSimpleIcon } from '@phosphor-icons/react'
@@ -60,9 +60,10 @@ function Pad({ pad }: { pad: SfxPad }) {
 
 /**
  * Grid of one-shot sound pads with a category filter. `columns` comes from Settings > Layout;
- * "auto" fills the width (used when the panel sits under the track list).
+ * "auto" fills the width (used when the panel sits under the track list). `header` replaces the title row
+ * (the side panel puts its SFX / ambience switch there).
  */
-export function SfxBoard({ columns }: { columns?: number | 'auto' }) {
+export function SfxBoard({ columns, header }: { columns?: number | 'auto'; header?: ReactNode }) {
   const { t } = useTranslation()
   // Select the stable array from the store and filter outside the selector (a new array per call would re-render forever).
   const allPads = useStore((s) => s.library!.sfxPads)
@@ -79,24 +80,26 @@ export function SfxBoard({ columns }: { columns?: number | 'auto' }) {
 
   return (
     <section className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-2 px-4 pt-4 pb-2">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <h2 className="flex items-center gap-1.5 text-[0.9375rem] font-semibold">
-              <LightningIcon weight="fill" className="size-4 text-primary" />
-              {t('sfx.title')}
-            </h2>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-64">{t('sfx.slotHintFor', { modifier: acceleratorKeys(sfxModifier).join('+') })}</TooltipContent>
-        </Tooltip>
-        <IconButton
-          icon={UploadSimpleIcon}
-          size="icon-sm"
-          label={t('common.import')}
-          className="ml-auto"
-          onClick={() => openDialog({ type: 'import', paths: [], kind: 'sfx', tabId: null })}
-        />
-      </div>
+      {header ?? (
+        <div className="flex items-center gap-2 px-4 pt-4 pb-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <h2 className="flex items-center gap-1.5 text-[0.9375rem] font-semibold">
+                <LightningIcon weight="fill" className="size-4 text-primary" />
+                {t('sfx.title')}
+              </h2>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">{t('sfx.slotHintFor', { modifier: acceleratorKeys(sfxModifier).join('+') })}</TooltipContent>
+          </Tooltip>
+          <IconButton
+            icon={UploadSimpleIcon}
+            size="icon-sm"
+            label={t('common.import')}
+            className="ml-auto"
+            onClick={() => openDialog({ type: 'import', paths: [], kind: 'sfx', tabId: null })}
+          />
+        </div>
+      )}
       {present.length > 1 && (
         <ScrollArea className="shrink-0">
           <ToggleGroup

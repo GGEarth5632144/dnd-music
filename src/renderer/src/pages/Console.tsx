@@ -4,7 +4,7 @@ import { LayoutSchema } from '@shared/types'
 import { patchGroup, useStore } from '../lib/store'
 import { NowPlaying } from '../components/NowPlaying'
 import { SceneBar } from '../components/SceneBar'
-import { SfxBoard } from '../components/SfxBoard'
+import { SidePanel } from '../components/SidePanel'
 import { Splitter, useSplitSize } from '../components/Splitter'
 import { TabBar } from '../components/TabBar'
 import { TabPanel } from '../components/TabPanel'
@@ -54,7 +54,7 @@ export function Console() {
               onCommit={sfx.commit}
             />
             <aside data-testid="sfx-panel" className={cn(CARD, 'shrink-0')} style={side ? { width: `${sfx.size}%` } : { height: `${sfx.size}%` }}>
-              <SfxBoard columns={side ? undefined : 'auto'} />
+              <SidePanel columns={side ? undefined : 'auto'} />
             </aside>
           </>
         )}

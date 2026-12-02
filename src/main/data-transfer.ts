@@ -1,10 +1,11 @@
-import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import yauzl from 'yauzl'
 import yazl from 'yazl'
 import { LibrarySchema, SettingsSchema, type Library, type Settings, type TransferProgress } from '@shared/types'
 import { AppError } from './errors'
 import { logger } from './logger'
+import { sanitizeScene } from './library/scenes'
 import { migrateLibrary } from './migrate'
 
 /**
@@ -59,14 +60,33 @@ export async function exportSetup(
   const audio = data.includeAudio ? listDir(paths.filesDir).filter((name) => wanted.has(name)) : []
   // Audio is already compressed; storing it as is keeps export fast.
   for (const name of audio) zip.addFile(join(paths.filesDir, name), `files/${name}`, { compress: false })
-  const total = images.length + audio.length + 3
-  let done = 0
-  zip.on('entry' as never, () => onProgress({ phase: 'pack', done: ++done, total }))
+  // Progress is counted in bytes written (yazl reports nothing per entry); audio dominates, stored uncompressed.
+  const sizeOf = (file: string): number => {
+    try {
+      return statSync(file).size
+    } catch {
+      return 0
+    }
+  }
+  const total = Math.max(
+    1,
+    images.reduce((sum, name) => sum + sizeOf(join(paths.sceneImagesDir, name)), 0) + audio.reduce((sum, name) => sum + sizeOf(join(paths.filesDir, name)), 0)
+  )
+  let written = 0
+  let reported = 0
   const partial = `${target}.partial`
   await new Promise<void>((resolve, reject) => {
     const out = createWriteStream(partial)
     out.on('close', () => resolve())
     out.on('error', reject)
+    zip.outputStream.on('data', (chunk: Buffer) => {
+      written += chunk.length
+      // About every 1%, not for each 64 KB chunk.
+      if (written - reported >= total / 100) {
+        reported = written
+        onProgress({ phase: 'pack', done: Math.min(written, total), total })
+      }
+    })
     zip.outputStream.on('error', reject)
     zip.outputStream.pipe(out)
     zip.end()
@@ -196,7 +216,7 @@ export function mergeImportedLibrary(imported: Library, current: Library, includ
   const files = new Set(tracks.map((t) => t.file))
   for (const t of current.tracks) if (t.source === 'user' && !kept.has(t.id) && !files.has(t.file)) tracks.push(t)
   const ids = new Set(tracks.map((t) => t.id))
-  return {
+  const merged: Library = {
     ...imported,
     tracks,
     tabs: imported.tabs.map((tab) => ({
@@ -206,6 +226,8 @@ export function mergeImportedLibrary(imported: Library, current: Library, includ
     })),
     sfxPads: [...imported.sfxPads.filter((p) => ids.has(p.trackId)), ...current.sfxPads.filter((p) => !imported.sfxPads.some((q) => q.id === p.id) && ids.has(p.trackId) && !p.id.startsWith('builtin.'))]
   }
+  // Scenes lose the songs, loops and effects that did not come across (a scene left empty keeps the music).
+  return { ...merged, scenes: merged.scenes.map((scene) => sanitizeScene(scene, merged)) }
 }
 
 /** Settings that belong to this PC (audio device, start with Windows, the Discord server's roles) are kept. */

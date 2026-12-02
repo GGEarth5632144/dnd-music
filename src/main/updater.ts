@@ -1,4 +1,5 @@
-import { app } from 'electron'
+import { readFileSync } from 'node:fs'
+import { app, net } from 'electron'
 import { autoUpdater, type UpdateInfo } from 'electron-updater'
 import type { AppState, StartupUpdateResult } from '@shared/types'
 import { logger } from './logger'
@@ -21,9 +22,11 @@ function set(next: Partial<UpdateState>): void {
 export function releaseNotesText(notes: UpdateInfo['releaseNotes']): string {
   const raw = Array.isArray(notes) ? notes.map((n) => n.note ?? '').join('\n\n') : (notes ?? '')
   return raw
+    .replace(/>\s*\n\s*</g, '><') // GitHub puts a line break between block tags; the rules below set the spacing
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|li|h\d)>/gi, '\n')
-    .replace(/<li>/gi, '- ')
+    .replace(/<\/(p|h\d|ul|ol)>/gi, '\n\n')
+    .replace(/<\/li>/gi, '\n')
+    .replace(/<li[^>]*>/gi, '- ')
     .replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -72,8 +75,56 @@ export function initUpdater(onChange: (state: UpdateState) => void): void {
   }, CHECK_INTERVAL_MS).unref()
 }
 
+/** Where the long notes live: `release-notes/v<version>.full.md` inside that version's tag. */
+const FULL_NOTES_URL = 'https://raw.githubusercontent.com/GGEarth5632144/dnd-music/v{v}/release-notes/v{v}.full.md'
+const FULL_NOTES_TIMEOUT_MS = 3000
+
+/** Markdown from the full notes file as the plain text the update screen shows. */
+export function markdownNotesText(markdown: string): string {
+  return markdown
+    .replace(/\r\n/g, '\n')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*[*+]\s+/gm, '- ')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 8000)
+}
+
+/**
+ * The GitHub release body must stay short, because 2.0.1 and 2.1.0 cannot scroll it. Versions after them read
+ * the long notes from the repository instead, and fall back to the short body when that file is missing or slow.
+ */
+async function fullNotes(version: string): Promise<string | null> {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) return null
+  try {
+    const res = await net.fetch(FULL_NOTES_URL.replaceAll('{v}', version), { signal: AbortSignal.timeout(FULL_NOTES_TIMEOUT_MS) })
+    if (!res.ok) return null
+    const text = markdownNotesText(await res.text())
+    return text || null
+  } catch (error) {
+    logger.info('Full release notes unavailable', error)
+    return null
+  }
+}
+
+/**
+ * Screenshot runs only: DND_MUSIC_CAPTURE_UPDATE=<file> shows the update screen with those notes, so release
+ * notes can be checked against the screen before they go out.
+ */
+function captureUpdate(): StartupUpdateResult | null {
+  const file = process.env.DND_MUSIC_CAPTURE ? process.env.DND_MUSIC_CAPTURE_UPDATE : undefined
+  if (!file) return null
+  const content = readFileSync(file, 'utf8')
+  // A .md file previews full notes (`<tag>.full.md`); anything else is treated as the HTML of a GitHub release.
+  return { status: 'available', version: '9.9.9', notes: file.endsWith('.md') ? markdownNotesText(content) : releaseNotesText(content) }
+}
+
 /** Runs once when the app opens. Gives up after 5 seconds so a slow or missing connection never blocks the app. */
 export async function checkOnStartup(): Promise<StartupUpdateResult> {
+  const captured = captureUpdate()
+  if (captured) return captured
   if (!app.isPackaged) return { status: 'none', version: null, notes: '' }
   set({ status: 'checking' })
   try {
@@ -88,8 +139,10 @@ export async function checkOnStartup(): Promise<StartupUpdateResult> {
       set({ status: 'none' })
       return { status: 'none', version: null, notes: '' }
     }
-    set({ status: 'available', version: result.updateInfo.version })
-    return { status: 'available', version: result.updateInfo.version, notes: releaseNotesText(result.updateInfo.releaseNotes) }
+    const version = result.updateInfo.version
+    set({ status: 'available', version })
+    const notes = (await fullNotes(version)) ?? releaseNotesText(result.updateInfo.releaseNotes)
+    return { status: 'available', version, notes }
   } catch (error) {
     logger.warn('Startup update check failed', error)
     set({ status: 'none' })

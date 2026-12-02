@@ -15,6 +15,19 @@ export type Dialog =
   | { type: 'scene'; sceneId: string | null }
   | { type: 'confirm'; message: string; danger?: boolean; confirmLabel?: string; onConfirm: () => void | Promise<void> }
 
+export type SidePanelView = 'sfx' | 'ambience'
+
+const SIDE_PANEL_KEY = 'sidePanel'
+
+/** The side panel reopens on the view the DM left it on (kept in this window's storage, not in settings.json). */
+function readSidePanel(): SidePanelView {
+  try {
+    return localStorage.getItem(SIDE_PANEL_KEY) === 'ambience' ? 'ambience' : 'sfx'
+  } catch {
+    return 'sfx'
+  }
+}
+
 interface Store {
   app: AppState | null
   library: LibraryView | null
@@ -22,6 +35,8 @@ interface Store {
   view: View
   selectedTabId: string | null
   showHiddenTabs: boolean
+  /** What the side panel shows: the SFX pads or the ambience loops. */
+  sidePanel: SidePanelView
   search: string
   dialog: Dialog | null
   importProgress: ImportProgress | null
@@ -34,6 +49,7 @@ interface Store {
   setView: (view: View) => void
   selectTab: (id: string | null) => void
   setShowHiddenTabs: (value: boolean) => void
+  setSidePanel: (view: SidePanelView) => void
   setSearch: (value: string) => void
   openDialog: (dialog: Dialog) => void
   closeDialog: () => void
@@ -49,6 +65,7 @@ export const useStore = create<Store>((set) => ({
   view: 'console',
   selectedTabId: null,
   showHiddenTabs: false,
+  sidePanel: readSidePanel(),
   search: '',
   dialog: null,
   importProgress: null,
@@ -61,6 +78,14 @@ export const useStore = create<Store>((set) => ({
   setView: (view) => set({ view }),
   selectTab: (selectedTabId) => set({ selectedTabId, search: '' }),
   setShowHiddenTabs: (showHiddenTabs) => set({ showHiddenTabs }),
+  setSidePanel: (sidePanel) => {
+    try {
+      localStorage.setItem(SIDE_PANEL_KEY, sidePanel)
+    } catch {
+      // Only a convenience: the panel simply opens on SFX next time.
+    }
+    set({ sidePanel })
+  },
   setSearch: (search) => set({ search }),
   openDialog: (dialog) => set({ dialog }),
   closeDialog: () => set({ dialog: null }),

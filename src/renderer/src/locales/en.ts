@@ -179,6 +179,13 @@ export const en: Shape<typeof th> = {
     bulkTagPlaceholder: '+ tag for selected (Enter)',
     count: '{{count}} items'
   },
+  side: {
+    switch: 'Switch between SFX and ambience',
+    sfx: 'SFX',
+    ambience: 'Ambience',
+    ambienceLimit: '{{count}}/{{max}} on · turning on more fades out the oldest',
+    ambienceEmpty: 'No ambience yet. Add files as Ambience.'
+  },
   sfx: {
     title: 'Sound effects',
     categories: { all: 'All', combat: 'Combat', magic: 'Magic', nature: 'Nature', town: 'Town', other: 'Other' },

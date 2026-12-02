@@ -292,14 +292,12 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
       volumes,
       hotkey
     }
-    if (scene) {
-      // Built-in scenes have a Thai and an English name; only replace them when the DM renamed the scene.
-      const renamed = trimmed !== text(scene.name, lang)
-      await attempt(call('scenes.update', { id: scene.id, ...(renamed ? { name: trimmed } : {}), ...fields }))
-    } else {
-      await attempt(call('scenes.create', { name: trimmed, ...fields }))
-    }
-    onClose()
+    // Built-in scenes have a Thai and an English name; only replace them when the DM renamed the scene.
+    const saved = scene
+      ? await attempt(call('scenes.update', { id: scene.id, ...(trimmed !== text(scene.name, lang) ? { name: trimmed } : {}), ...fields }))
+      : await attempt(call('scenes.create', { name: trimmed, ...fields }))
+    // On failure the error toast shows and the dialog stays open, so the edits are not lost.
+    if (saved) onClose()
   }
 
   return (

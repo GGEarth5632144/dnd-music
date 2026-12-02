@@ -73,12 +73,20 @@ export function listBackups(paths: Pick<BackupPaths, 'userData'>): BackupInfo[] 
   return out.sort((a, b) => b.createdAt - a.createdAt)
 }
 
-/** Keeps the newest few. The copy taken before each update is the most precious, so the newest one always stays. */
+/**
+ * Keeps the newest few. Two copies always stay on top of those: the newest one taken before an update, and the
+ * newest one in an older data format, which is the only copy an older version (rollback) can still read.
+ */
 function pruneBackups(paths: Pick<BackupPaths, 'userData'>): void {
   const all = listBackups(paths)
-  const newestUpdate = all.find((b) => b.reason === 'update')
-  const removable = all.filter((b) => b !== newestUpdate)
-  for (const old of removable.slice(newestUpdate ? KEEP - 1 : KEEP)) {
+  const updates = all.filter((b) => b.reason === 'update')
+  const protectedIds = new Set(
+    [updates[0], updates.find((b) => libraryNeedsMigration(join(backupsDir(paths), b.id, 'library.json')))]
+      .filter((b): b is BackupInfo => !!b)
+      .map((b) => b.id)
+  )
+  const removable = all.filter((b) => !protectedIds.has(b.id))
+  for (const old of removable.slice(Math.max(0, KEEP - protectedIds.size))) {
     try {
       rmSync(join(backupsDir(paths), old.id), { recursive: true, force: true })
     } catch (error) {
@@ -95,14 +103,16 @@ export function restoreBackup(paths: BackupPaths, id: string, appVersion: string
   if (!/^[\w-]+$/.test(id)) throw new AppError('backups.notFound')
   const dir = join(backupsDir(paths), id)
   if (!existsSync(join(dir, 'backup.json'))) throw new AppError('backups.notFound')
+  // Read the backup first: the safety copy below prunes old backups, and that may include this one.
+  const read = (name: string): Buffer | null => (existsSync(join(dir, name)) ? readFileSync(join(dir, name)) : null)
+  const library = read('library.json')
+  const settings = read('settings.json')
   createBackup(paths, 'restore', appVersion)
-  const library = join(dir, 'library.json')
-  const settings = join(dir, 'settings.json')
-  if (existsSync(library)) {
+  if (library) {
     mkdirSync(join(paths.libraryFile, '..'), { recursive: true })
-    copyFileSync(library, paths.libraryFile)
+    writeFileSync(paths.libraryFile, library)
   }
-  if (existsSync(settings)) copyFileSync(settings, paths.settingsFile)
+  if (settings) writeFileSync(paths.settingsFile, settings)
   logger.info(`Backup ${id} restored`)
 }
 

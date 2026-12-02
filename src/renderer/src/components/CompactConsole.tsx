@@ -9,7 +9,7 @@ import { attempt, useStore } from '../lib/store'
 import { Equalizer, IconButton } from './common'
 import { BusSlider, MixerPopover, NowPlayingInfo, PanicButton, PlaybackProgress, Transport } from './NowPlaying'
 import { SceneBar } from './SceneBar'
-import { SfxBoard } from './SfxBoard'
+import { SidePanel } from './SidePanel'
 import { WINDOW_CONTROLS_SPACE, setWindowMode } from './TopBar'
 import { VoiceControl } from './VoiceControl'
 
@@ -63,7 +63,7 @@ export function CompactConsole() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/5">
-          <SfxBoard columns={3} />
+          <SidePanel columns={3} />
         </div>
 
         <footer className="shrink-0 space-y-2.5 rounded-3xl bg-card p-3 ring-1 ring-foreground/5">

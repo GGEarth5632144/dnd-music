@@ -100,13 +100,16 @@ export function UpdateGate({ onDone }: { onDone: () => void }) {
       {result.notes && (
         <div className="mt-5 w-full rounded-2xl bg-card text-left ring-1 ring-foreground/5">
           <p className="px-4 pt-3 text-xs font-medium text-muted-foreground">{t('update.whatsNew')}</p>
-          <ScrollArea className="max-h-56">
+          {/* The height limit belongs on the viewport: on the root alone (2.0.1 and 2.1.0) long notes spilled
+              out over the buttons and swallowed their clicks. */}
+          <ScrollArea data-testid="update-notes" className="overflow-hidden [&>[data-slot=scroll-area-viewport]]:max-h-56">
             <p className="px-4 pt-1 pb-3 text-sm whitespace-pre-wrap">{result.notes}</p>
           </ScrollArea>
         </div>
       )}
       <div className="mt-6 flex w-full gap-2">
         <Button
+          data-testid="update-later"
           variant="secondary"
           className="flex-1"
           onClick={() => {
@@ -117,6 +120,7 @@ export function UpdateGate({ onDone }: { onDone: () => void }) {
           {t('update.later')}
         </Button>
         <Button
+          data-testid="update-now"
           className="flex-1"
           onClick={() => {
             setInstalling(true)

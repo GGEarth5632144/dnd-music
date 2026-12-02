@@ -175,6 +175,13 @@ export const th = {
     bulkTagPlaceholder: '+ tag ให้ที่เลือก (Enter)',
     count: '{{count}} รายการ'
   },
+  side: {
+    switch: 'สลับแผง SFX / Ambience',
+    sfx: 'SFX',
+    ambience: 'Ambience',
+    ambienceLimit: 'เปิดอยู่ {{count}}/{{max}} · เปิดเกิน {{max}} เสียง เสียงที่เปิดก่อนสุดจะค่อยๆ ปิด',
+    ambienceEmpty: 'ยังไม่มี ambience ลองเพิ่มไฟล์แบบ Ambience'
+  },
   sfx: {
     title: 'Sound Effects',
     categories: { all: 'ทั้งหมด', combat: 'ต่อสู้', magic: 'เวทมนตร์', nature: 'ธรรมชาติ', town: 'เมือง', other: 'อื่นๆ' },

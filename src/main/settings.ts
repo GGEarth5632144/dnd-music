@@ -19,6 +19,8 @@ export class SettingsService extends EventEmitter<{ changed: [keys: (keyof Setti
     })
     this.data = this.file.load()
     this.loadIssue = this.file.issue
+    // Write the recovered settings back (the original was kept aside), so the notice and the copy happen once.
+    if (this.loadIssue) this.file.save(this.data)
   }
 
   /** Writes now and stops all further writes (before a restore or import replaces the file on disk). */

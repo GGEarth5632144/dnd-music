@@ -36,6 +36,7 @@ jobs:
         run: |
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
           # Notes for the version live in release-notes/<tag>.md; the app's update screen shows them too.
+          # Keep them short: 2.0.1 and 2.1.0 cannot scroll long notes (tests/release-notes.test.ts checks this).
           notes="release-notes/${GITHUB_REF_NAME}.md"
           if [ -f "$notes" ]; then
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "${GITHUB_REF_NAME#v}" --notes-file "$notes"
