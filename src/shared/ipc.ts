@@ -1,0 +1,166 @@
+import { z } from 'zod'
+import {
+  BUSES,
+  LANGUAGES,
+  PLAYBACK_MODES,
+  QUICK_SLOTS,
+  SFX_CATEGORIES,
+  TRACK_KINDS,
+  type AppState,
+  type BotInfo,
+  type ImportResult,
+  type LibraryView,
+  type PackCredit,
+  type Settings,
+  type SfxPad,
+  type Tab
+} from './types'
+
+const id = z.string().min(1).max(100)
+const name = z.string().trim().min(1).max(60)
+
+/** Input schema for every invoke channel. The main process validates every call against these. */
+export const ipcSchemas = {
+  'app.getState': z.undefined(),
+  'app.openExternal': z.object({ url: z.url() }),
+  'app.openFolder': z.object({ which: z.enum(['library', 'logs']) }),
+  'app.setWindowMode': z.object({ compact: z.boolean().optional(), alwaysOnTop: z.boolean().optional() }),
+  'app.installUpdate': z.undefined(),
+  'app.getCredits': z.undefined(),
+
+  'setup.validateToken': z.object({ token: z.string().trim().min(50).max(120) }),
+  'setup.saveToken': z.object({ token: z.string().trim().min(50).max(120) }),
+  'setup.clearToken': z.undefined(),
+  'setup.getInviteUrl': z.undefined(),
+  'setup.testSound': z.undefined(),
+
+  'voice.joinMine': z.undefined(),
+  'voice.join': z.object({ guildId: id, channelId: id }),
+  'voice.leave': z.undefined(),
+
+  'library.get': z.undefined(),
+  'library.pickPaths': z.object({ mode: z.enum(['files', 'folder']) }),
+  'library.import': z.object({
+    paths: z.array(z.string().min(1)).min(1).max(2000),
+    kind: z.enum(TRACK_KINDS),
+    tabId: id.nullable(),
+    sfxCategory: z.enum(SFX_CATEGORIES).optional()
+  }),
+  'library.updateTrack': z.object({
+    id,
+    title: z.string().trim().min(1).max(200).optional(),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    volume: z.number().min(0).max(2).optional()
+  }),
+  'library.deleteTrack': z.object({ id }),
+  'library.setTrackHidden': z.object({ id, hidden: z.boolean() }),
+
+  'tabs.create': z.object({ name, icon: z.string().max(30), color: z.string().max(20) }),
+  'tabs.update': z.object({
+    id,
+    name: name.optional(),
+    icon: z.string().max(30).optional(),
+    color: z.string().max(20).optional(),
+    mode: z.enum(PLAYBACK_MODES).optional(),
+    crossfadeMs: z.number().int().min(0).max(15000).nullable().optional(),
+    ambienceIds: z.array(id).max(3).optional()
+  }),
+  'tabs.reorder': z.object({ ids: z.array(id) }),
+  'tabs.setHidden': z.object({ id, hidden: z.boolean() }),
+  'tabs.delete': z.object({ id }),
+  'tabs.reset': z.object({ id }),
+  'tabs.addTracks': z.object({ tabId: id, trackIds: z.array(id).min(1) }),
+  'tabs.removeTrack': z.object({ tabId: id, trackId: id }),
+
+  'sfx.updatePad': z.object({
+    id,
+    label: name.optional(),
+    category: z.enum(SFX_CATEGORIES).optional(),
+    volume: z.number().min(0).max(2).optional(),
+    slot: z.number().int().min(1).max(QUICK_SLOTS).nullable().optional()
+  }),
+  'sfx.deletePad': z.object({ id }),
+
+  'playback.playTrack': z.object({ trackId: id, tabId: id.nullable() }),
+  'playback.playTab': z.object({ tabId: id }),
+  'playback.next': z.undefined(),
+  'playback.stop': z.undefined(),
+  'playback.pause': z.undefined(),
+  'playback.resume': z.undefined(),
+  'playback.panic': z.undefined(),
+  'playback.toggleAmbience': z.object({ trackId: id }),
+  'playback.triggerSfx': z.object({ padId: id }),
+  'playback.setVolume': z.object({ bus: z.enum(BUSES), value: z.number().min(0).max(1) }),
+
+  'settings.get': z.undefined(),
+  'settings.update': z.object({
+    language: z.enum(LANGUAGES).nullable().optional(),
+    crossfadeMs: z.number().int().min(0).max(15000).optional(),
+    autoLeaveMinutes: z.number().int().min(0).max(120).optional(),
+    dmRoleIds: z.array(id).max(50).optional(),
+    globalHotkeys: z.boolean().optional(),
+    launchAtLogin: z.boolean().optional(),
+    previewDeviceId: z.string().max(200).optional()
+  })
+} as const
+
+export type IpcChannel = keyof typeof ipcSchemas
+export type IpcInput<C extends IpcChannel> = z.input<(typeof ipcSchemas)[C]>
+export type IpcParsed<C extends IpcChannel> = z.output<(typeof ipcSchemas)[C]>
+
+export interface IpcOutputs {
+  'app.getState': AppState
+  'app.openExternal': void
+  'app.openFolder': void
+  'app.setWindowMode': void
+  'app.installUpdate': void
+  'app.getCredits': PackCredit[]
+  'setup.validateToken': BotInfo
+  'setup.saveToken': BotInfo
+  'setup.clearToken': void
+  'setup.getInviteUrl': string
+  'setup.testSound': void
+  'voice.joinMine': void
+  'voice.join': void
+  'voice.leave': void
+  'library.get': LibraryView
+  'library.pickPaths': string[]
+  'library.import': ImportResult
+  'library.updateTrack': void
+  'library.deleteTrack': void
+  'library.setTrackHidden': void
+  'tabs.create': Tab
+  'tabs.update': void
+  'tabs.reorder': void
+  'tabs.setHidden': void
+  'tabs.delete': void
+  'tabs.reset': void
+  'tabs.addTracks': void
+  'tabs.removeTrack': void
+  'sfx.updatePad': SfxPad
+  'sfx.deletePad': void
+  'playback.playTrack': void
+  'playback.playTab': void
+  'playback.next': void
+  'playback.stop': void
+  'playback.pause': void
+  'playback.resume': void
+  'playback.panic': void
+  'playback.toggleAmbience': void
+  'playback.triggerSfx': void
+  'playback.setVolume': void
+  'settings.get': Settings
+  'settings.update': Settings
+}
+
+export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; params?: Record<string, string | number> } }
+
+/** Events pushed from main to renderer. */
+export interface IpcEvents {
+  state: AppState
+  library: LibraryView
+  toast: import('./types').Toast
+  'import.progress': import('./types').ImportProgress
+  hotkey: { action: 'sfx'; slot: number }
+}
+export type IpcEventName = keyof IpcEvents

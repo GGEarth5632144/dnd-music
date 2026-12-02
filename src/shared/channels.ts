@@ -1,0 +1,50 @@
+/**
+ * Plain allowlists used by the sandboxed preload script, which cannot load zod.
+ * Keep in sync with ipcSchemas and IpcEvents in ipc.ts (a unit test enforces this).
+ */
+export const INVOKE_CHANNELS = [
+  'app.getState',
+  'app.openExternal',
+  'app.openFolder',
+  'app.setWindowMode',
+  'app.installUpdate',
+  'app.getCredits',
+  'setup.validateToken',
+  'setup.saveToken',
+  'setup.clearToken',
+  'setup.getInviteUrl',
+  'setup.testSound',
+  'voice.joinMine',
+  'voice.join',
+  'voice.leave',
+  'library.get',
+  'library.pickPaths',
+  'library.import',
+  'library.updateTrack',
+  'library.deleteTrack',
+  'library.setTrackHidden',
+  'tabs.create',
+  'tabs.update',
+  'tabs.reorder',
+  'tabs.setHidden',
+  'tabs.delete',
+  'tabs.reset',
+  'tabs.addTracks',
+  'tabs.removeTrack',
+  'sfx.updatePad',
+  'sfx.deletePad',
+  'playback.playTrack',
+  'playback.playTab',
+  'playback.next',
+  'playback.stop',
+  'playback.pause',
+  'playback.resume',
+  'playback.panic',
+  'playback.toggleAmbience',
+  'playback.triggerSfx',
+  'playback.setVolume',
+  'settings.get',
+  'settings.update'
+] as const
+
+export const EVENT_CHANNELS = ['state', 'library', 'toast', 'import.progress', 'hotkey'] as const

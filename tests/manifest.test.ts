@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../src/main/logger', () => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  redact: (s: string) => s
+}))
+
+import type { Library } from '../src/shared/types'
+import { applyManifest, resetTabFromManifest, type Manifest } from '../src/main/library/manifest'
+
+function manifest(version: number, extraTrack = false): Manifest {
+  const tracks: Manifest['tracks'] = [
+    { id: 'builtin.amb.fire', file: 'a/fire.ogg', title: 'Fire', kind: 'ambience', tabs: ['builtin.tavern'], durationMs: 1000, gainDb: 0, license: 'CC0-1.0', author: 'x', sourceUrl: 'https://x' },
+    { id: 'builtin.sfx.bell', file: 's/bell.ogg', title: 'Bell', kind: 'sfx', tabs: [], durationMs: 500, gainDb: 0, license: 'CC0-1.0', author: 'x', sourceUrl: 'https://x' }
+  ]
+  if (extraTrack) {
+    tracks.push({ id: 'builtin.music.jig', file: 'm/jig.ogg', title: 'Jig', kind: 'music', tabs: ['builtin.tavern'], durationMs: 9000, gainDb: 0, license: 'CC-BY-4.0', author: 'y', sourceUrl: 'https://y' })
+  }
+  return {
+    version,
+    tabs: [{ id: 'builtin.tavern', name: { th: 'โรงเตี๊ยม', en: 'Tavern' }, icon: 'beer', color: '#d97706', mode: 'shuffle', ambience: ['builtin.amb.fire'] }],
+    tracks,
+    sfxPads: [{ id: 'builtin.sfx.bell.pad', trackId: 'builtin.sfx.bell', label: { th: 'ระฆัง', en: 'Bell' }, category: 'town', slot: 1 }]
+  }
+}
+
+const empty = (): Library => ({ schemaVersion: 1, packVersion: 0, tracks: [], tabs: [], sfxPads: [] })
+
+describe('applyManifest', () => {
+  it('seeds tabs, tracks and pads on first run', () => {
+    const lib = empty()
+    expect(applyManifest(lib, manifest(1))).toBe(true)
+    expect(lib.tabs.map((t) => t.id)).toEqual(['builtin.tavern'])
+    expect(lib.tabs[0]!.trackIds).toEqual(['builtin.amb.fire'])
+    expect(lib.tabs[0]!.ambienceIds).toEqual(['builtin.amb.fire'])
+    expect(lib.sfxPads[0]!.slot).toBe(1)
+    expect(lib.packVersion).toBe(1)
+  })
+
+  it('is a no-op for the same version', () => {
+    const lib = empty()
+    applyManifest(lib, manifest(1))
+    const snapshot = JSON.stringify(lib)
+    expect(applyManifest(lib, manifest(1))).toBe(false)
+    expect(JSON.stringify(lib)).toBe(snapshot)
+  })
+
+  it('adds new built-ins on upgrade without touching user changes', () => {
+    const lib = empty()
+    applyManifest(lib, manifest(1))
+    const tab = lib.tabs[0]!
+    tab.name = 'My tavern'
+    tab.trackIds = tab.trackIds.filter((id) => id !== 'builtin.amb.fire')
+    tab.removedBuiltin = ['builtin.amb.fire']
+    lib.tracks[0]!.hidden = true
+    lib.sfxPads[0]!.slot = null
+    lib.sfxPads.push({ id: 'user-pad', label: 'Mine', trackId: 'u', category: 'other', volume: 1, slot: 1, hidden: false })
+
+    applyManifest(lib, manifest(2, true))
+    expect(tab.name).toBe('My tavern')
+    expect(tab.trackIds).toEqual(['builtin.music.jig'])
+    expect(lib.tracks.find((t) => t.id === 'builtin.amb.fire')!.hidden).toBe(true)
+    expect(lib.sfxPads.find((p) => p.id === 'user-pad')!.slot).toBe(1)
+  })
+
+  it('drops built-in tracks that are no longer shipped', () => {
+    const lib = empty()
+    applyManifest(lib, manifest(1, true))
+    applyManifest(lib, manifest(2, false))
+    expect(lib.tracks.some((t) => t.id === 'builtin.music.jig')).toBe(false)
+    expect(lib.tabs[0]!.trackIds).not.toContain('builtin.music.jig')
+  })
+
+  it('does not steal a quick slot the user already uses', () => {
+    const lib = empty()
+    lib.sfxPads.push({ id: 'user-pad', label: 'Mine', trackId: 'u', category: 'other', volume: 1, slot: 1, hidden: false })
+    applyManifest(lib, manifest(1))
+    expect(lib.sfxPads.find((p) => p.id === 'builtin.sfx.bell.pad')!.slot).toBeNull()
+  })
+})
+
+describe('resetTabFromManifest', () => {
+  it('restores shipped state and keeps user-added tracks', () => {
+    const lib = empty()
+    applyManifest(lib, manifest(1, true))
+    const tab = lib.tabs[0]!
+    tab.name = 'Renamed'
+    tab.hidden = true
+    tab.trackIds = ['user-track']
+    tab.removedBuiltin = ['builtin.amb.fire', 'builtin.music.jig']
+    resetTabFromManifest(lib, manifest(1, true), 'builtin.tavern')
+    expect(tab.name).toEqual({ th: 'โรงเตี๊ยม', en: 'Tavern' })
+    expect(tab.hidden).toBe(false)
+    expect(tab.trackIds).toEqual(['builtin.amb.fire', 'builtin.music.jig', 'user-track'])
+    expect(tab.removedBuiltin).toEqual([])
+  })
+})

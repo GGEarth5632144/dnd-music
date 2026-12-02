@@ -1,0 +1,305 @@
+import { EventEmitter } from 'node:events'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, unlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  LibrarySchema,
+  MAX_AMBIENCE_LAYERS,
+  type Library,
+  type LibraryView,
+  type PackCredit,
+  type PlaybackMode,
+  type SfxCategory,
+  type SfxPad,
+  type Tab,
+  type Track
+} from '@shared/types'
+import { AppError } from '../errors'
+import { JsonFile } from '../json-file'
+import { logger } from '../logger'
+import type { AppPaths } from '../paths'
+import { applyManifest, loadManifest, resetTabFromManifest, type Manifest } from './manifest'
+
+/**
+ * Deletes a file, retrying for a few seconds because Windows refuses to delete a file
+ * that a just-killed ffmpeg process (or an antivirus scan) still holds open.
+ */
+function deleteFileWithRetry(path: string, attempt = 0): void {
+  try {
+    unlinkSync(path)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT') return
+    if (attempt < 6 && (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES')) {
+      setTimeout(() => deleteFileWithRetry(path, attempt + 1), 500 * (attempt + 1))
+      return
+    }
+    logger.warn(`Could not delete ${path}`, error)
+  }
+}
+
+export interface TabPatch {
+  name?: string
+  icon?: string
+  color?: string
+  mode?: PlaybackMode
+  crossfadeMs?: number | null
+  ambienceIds?: string[]
+}
+
+/** In-memory library (tracks, tabs, SFX pads) persisted to library.json. Emits 'changed' after every mutation. */
+export class LibraryService extends EventEmitter<{ changed: [] }> {
+  private data: Library
+  private readonly file: JsonFile<typeof LibrarySchema>
+  private readonly manifest: Manifest | null
+
+  constructor(private readonly paths: AppPaths) {
+    super()
+    mkdirSync(paths.filesDir, { recursive: true })
+    this.file = new JsonFile(paths.libraryFile, LibrarySchema, () => ({
+      schemaVersion: 1 as const,
+      packVersion: 0,
+      tracks: [],
+      tabs: [],
+      sfxPads: []
+    }))
+    this.data = this.file.load()
+    this.manifest = loadManifest(paths.defaultLibrary)
+    if (this.manifest && applyManifest(this.data, this.manifest)) {
+      logger.info(`Default pack applied (version ${this.manifest.version})`)
+      this.file.save(this.data)
+    }
+  }
+
+  view(): LibraryView {
+    return { tracks: this.data.tracks, tabs: this.data.tabs, sfxPads: this.data.sfxPads }
+  }
+
+  credits(): PackCredit[] {
+    return (this.manifest?.tracks ?? []).map((t) => ({
+      title: t.title,
+      author: t.author,
+      license: t.license,
+      sourceUrl: t.sourceUrl
+    }))
+  }
+
+  flush(): void {
+    this.file.flush()
+  }
+
+  // ---------- lookups ----------
+
+  getTrack(id: string): Track {
+    const track = this.data.tracks.find((t) => t.id === id)
+    if (!track) throw new AppError('library.trackNotFound')
+    return track
+  }
+
+  findTrack(id: string): Track | undefined {
+    return this.data.tracks.find((t) => t.id === id)
+  }
+
+  getTab(id: string): Tab {
+    const tab = this.data.tabs.find((t) => t.id === id)
+    if (!tab) throw new AppError('tabs.notFound')
+    return tab
+  }
+
+  getPad(id: string): SfxPad {
+    const pad = this.data.sfxPads.find((p) => p.id === id)
+    if (!pad) throw new AppError('sfx.notFound')
+    return pad
+  }
+
+  padForSlot(slot: number): SfxPad | undefined {
+    return this.data.sfxPads.find((p) => p.slot === slot && !p.hidden)
+  }
+
+  findByHash(hash: string): Track | undefined {
+    return this.data.tracks.find((t) => t.hash === hash)
+  }
+
+  trackPath(track: Track): string {
+    return track.source === 'builtin' ? join(this.paths.defaultLibrary, track.file) : join(this.paths.filesDir, track.file)
+  }
+
+  /** Music tracks of a tab that can be played, in display order. */
+  playableMusic(tabId: string): Track[] {
+    const tab = this.getTab(tabId)
+    return tab.trackIds
+      .map((id) => this.findTrack(id))
+      .filter((t): t is Track => !!t && t.kind === 'music' && !t.hidden)
+  }
+
+  // ---------- tracks ----------
+
+  addTrack(track: Track): void {
+    this.data.tracks.push(track)
+    this.changed()
+  }
+
+  updateTrack(id: string, patch: { title?: string; tags?: string[]; volume?: number }): void {
+    const track = this.getTrack(id)
+    if (patch.title !== undefined) track.title = patch.title
+    if (patch.tags !== undefined) track.tags = [...new Set(patch.tags)]
+    if (patch.volume !== undefined) track.volume = patch.volume
+    this.changed()
+  }
+
+  setTrackHidden(id: string, hidden: boolean): void {
+    this.getTrack(id).hidden = hidden
+    this.changed()
+  }
+
+  /** User files are deleted from disk; built-in files are read-only, so they are hidden instead. */
+  deleteTrack(id: string): void {
+    const track = this.getTrack(id)
+    if (track.source === 'builtin') {
+      track.hidden = true
+      this.changed()
+      return
+    }
+    this.data.tracks = this.data.tracks.filter((t) => t.id !== id)
+    this.data.sfxPads = this.data.sfxPads.filter((p) => p.trackId !== id)
+    for (const tab of this.data.tabs) {
+      tab.trackIds = tab.trackIds.filter((t) => t !== id)
+      tab.ambienceIds = tab.ambienceIds.filter((t) => t !== id)
+    }
+    deleteFileWithRetry(this.trackPath(track))
+    this.changed()
+  }
+
+  // ---------- tabs ----------
+
+  createTab(name: string, icon: string, color: string): Tab {
+    const tab: Tab = {
+      id: randomUUID(),
+      name,
+      icon,
+      color,
+      source: 'user',
+      hidden: false,
+      mode: 'shuffle',
+      crossfadeMs: null,
+      trackIds: [],
+      ambienceIds: [],
+      removedBuiltin: [],
+      createdAt: Date.now()
+    }
+    this.data.tabs.push(tab)
+    this.changed()
+    return tab
+  }
+
+  updateTab(id: string, patch: TabPatch): void {
+    const tab = this.getTab(id)
+    if (patch.name !== undefined) tab.name = patch.name
+    if (patch.icon !== undefined) tab.icon = patch.icon
+    if (patch.color !== undefined) tab.color = patch.color
+    if (patch.mode !== undefined) tab.mode = patch.mode
+    if (patch.crossfadeMs !== undefined) tab.crossfadeMs = patch.crossfadeMs
+    if (patch.ambienceIds !== undefined) {
+      const valid = patch.ambienceIds.filter((tid) => tab.trackIds.includes(tid) && this.findTrack(tid)?.kind === 'ambience')
+      tab.ambienceIds = [...new Set(valid)].slice(0, MAX_AMBIENCE_LAYERS)
+    }
+    this.changed()
+  }
+
+  reorderTabs(ids: string[]): void {
+    const byId = new Map(this.data.tabs.map((t) => [t.id, t]))
+    const ordered = ids.map((id) => byId.get(id)).filter((t): t is Tab => !!t)
+    const rest = this.data.tabs.filter((t) => !ids.includes(t.id))
+    this.data.tabs = [...new Set([...ordered, ...rest])]
+    this.changed()
+  }
+
+  setTabHidden(id: string, hidden: boolean): void {
+    this.getTab(id).hidden = hidden
+    this.changed()
+  }
+
+  deleteTab(id: string): void {
+    const tab = this.getTab(id)
+    if (tab.source === 'builtin') throw new AppError('tabs.builtinDelete')
+    this.data.tabs = this.data.tabs.filter((t) => t.id !== id)
+    this.changed()
+  }
+
+  resetTab(id: string): void {
+    const tab = this.getTab(id)
+    if (tab.source !== 'builtin' || !this.manifest) throw new AppError('tabs.notBuiltin')
+    resetTabFromManifest(this.data, this.manifest, id)
+    this.changed()
+  }
+
+  addTracksToTab(tabId: string, trackIds: string[]): void {
+    const tab = this.getTab(tabId)
+    for (const trackId of trackIds) {
+      const track = this.findTrack(trackId)
+      if (!track || track.kind === 'sfx') continue
+      if (!tab.trackIds.includes(trackId)) tab.trackIds.push(trackId)
+      tab.removedBuiltin = tab.removedBuiltin.filter((t) => t !== trackId)
+    }
+    this.changed()
+  }
+
+  removeTrackFromTab(tabId: string, trackId: string): void {
+    const tab = this.getTab(tabId)
+    tab.trackIds = tab.trackIds.filter((t) => t !== trackId)
+    tab.ambienceIds = tab.ambienceIds.filter((t) => t !== trackId)
+    if (tab.source === 'builtin' && trackId.startsWith('builtin.') && !tab.removedBuiltin.includes(trackId)) {
+      tab.removedBuiltin.push(trackId)
+    }
+    this.changed()
+  }
+
+  // ---------- SFX pads ----------
+
+  createPad(trackId: string, label: string, category: SfxCategory): SfxPad {
+    const used = new Set(this.data.sfxPads.map((p) => p.slot))
+    let slot: number | null = null
+    for (let s = 1; s <= 9; s++) {
+      if (!used.has(s)) {
+        slot = s
+        break
+      }
+    }
+    const pad: SfxPad = { id: randomUUID(), label, trackId, category, volume: 1, slot, hidden: false }
+    this.data.sfxPads.push(pad)
+    this.changed()
+    return pad
+  }
+
+  updatePad(id: string, patch: { label?: string; category?: SfxCategory; volume?: number; slot?: number | null }): SfxPad {
+    const pad = this.getPad(id)
+    if (patch.label !== undefined) pad.label = patch.label
+    if (patch.category !== undefined) pad.category = patch.category
+    if (patch.volume !== undefined) pad.volume = patch.volume
+    if (patch.slot !== undefined) {
+      if (patch.slot !== null) {
+        for (const other of this.data.sfxPads) if (other.slot === patch.slot) other.slot = null
+      }
+      pad.slot = patch.slot
+    }
+    this.changed()
+    return pad
+  }
+
+  /** Built-in pads are hidden (so pack updates do not bring them back); user pads are removed. */
+  deletePad(id: string): void {
+    const pad = this.getPad(id)
+    if (pad.id.startsWith('builtin.')) {
+      pad.hidden = true
+      pad.slot = null
+    } else {
+      this.data.sfxPads = this.data.sfxPads.filter((p) => p.id !== id)
+    }
+    this.changed()
+  }
+
+  private changed(): void {
+    this.file.scheduleSave(() => this.data)
+    this.emit('changed')
+  }
+}

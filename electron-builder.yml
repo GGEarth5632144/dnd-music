@@ -1,0 +1,37 @@
+appId: com.ggearth.dndmusic
+productName: DND Music
+copyright: Copyright (c) 2026 GGEarth5632144
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+asarUnpack:
+  # ffmpeg is spawned as a child process, so it must exist as a real file outside the asar archive.
+  - node_modules/ffmpeg-static/**
+extraResources:
+  - from: resources/default-library
+    to: default-library
+  - from: resources/icon.png
+    to: icon.png
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.png
+nsis:
+  oneClick: true
+  perMachine: false
+  # No spaces: GitHub renames spaces in release assets, which would break auto-update lookups.
+  artifactName: DND-Music-Setup-${version}.${ext}
+  shortcutName: DND Music
+  uninstallDisplayName: DND Music
+  deleteAppDataOnUninstall: false
+publish:
+  provider: github
+  owner: GGEarth5632144
+  repo: dnd-music
+  releaseType: draft

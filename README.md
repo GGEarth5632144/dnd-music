@@ -1,0 +1,93 @@
+# DND Music
+
+แอป Desktop สำหรับ DM ที่เปิดเพลง, เสียงบรรยากาศ และ Sound Effect เข้าห้อง voice ของ Discord ผ่าน bot ของคุณเอง ฟรีและไม่จำกัดเวลา
+
+A free Windows soundboard for tabletop game masters. It plays music, ambience and sound effects into a Discord voice channel through **your own bot**, with no time limit.
+
+## ทำอะไรได้บ้าง
+
+- แบ่งเพลงเป็น tab ตามสถานที่ (เมือง, ร้านค้า, โรงเตี๊ยม, เดินทาง, ดันเจี้ยน, ต่อสู้, บอส, ลึกลับ, พักผ่อน) และสร้าง tab เองได้
+- เล่นทั้ง tab แบบสุ่มหรือเรียงลำดับ พร้อม crossfade เวลาสลับฉาก
+- เปิดเสียงบรรยากาศ (ฝน ลม กองไฟ ถ้ำ) ซ้อนได้ 3 เสียง และกด SFX ซ้อนทับเพลงได้ 4 เสียง
+- ปุ่มลัด `1`-`9` ในแอป และ `Ctrl+Alt+1`-`9` จากโปรแกรมไหนก็ได้
+- ฟังตัวอย่างในหูฟังของ DM ก่อนปล่อยให้ผู้เล่นได้ยิน
+- โหมดย่อหน้าต่างและปักไว้บนสุด สำหรับคนที่ใช้จอเดียว
+- อัปเดตตัวเองอัตโนมัติจาก GitHub Releases (ติดตั้งตอนปิดแอปเท่านั้น)
+
+## ติดตั้ง (สำหรับ DM)
+
+1. ดาวน์โหลด `DND-Music-Setup-<version>.exe` จาก [Releases](https://github.com/GGEarth5632144/dnd-music/releases/latest)
+2. เปิดไฟล์ ถ้า Windows ขึ้น "Windows protected your PC" ให้กด **More info** แล้ว **Run anyway** (แอปยังไม่ได้ซื้อ code signing certificate)
+3. ทำตาม Setup Wizard ในแอป 4 ขั้น: สร้าง bot, วาง token, เชิญ bot เข้า server, ทดสอบเสียง
+
+## ใช้งานทุก session
+
+1. เปิดแอป (bot จะออนไลน์ทันที)
+2. เข้าห้อง voice ใน Discord แล้วพิมพ์ `/join` หรือกด "เข้าห้องที่ฉันอยู่" ในแอป
+3. เลือก tab แล้วกดเพลง, ambience หรือ SFX
+4. จบด้วย `/leave`, kick bot หรือปิดแอป
+
+## ความปลอดภัยและข้อมูล
+
+- Bot token ถูกเข้ารหัสด้วย Windows DPAPI (Electron `safeStorage`) และไม่ถูกเขียนลง log
+- คำสั่ง `/join` และ `/leave` ใช้ได้เฉพาะเจ้าของ bot และ role ที่เลือกในหน้าตั้งค่า
+- คลังเพลงเก็บที่ `%LOCALAPPDATA%\DND Music\Library` (ไม่ถูก OneDrive sync) สำรองข้อมูลได้โดย copy ทั้งโฟลเดอร์
+- แอปไม่เก็บสถิติการใช้งานและไม่มี server กลาง
+
+## สำหรับนักพัฒนา
+
+ต้องใช้ Node.js 22.12 ขึ้นไป บน Windows
+
+```powershell
+npm install
+npm run dev          # เปิดแอปแบบ hot reload
+npm test             # unit + integration tests (ใช้ ffmpeg จริง)
+npm run typecheck
+npm run dist         # สร้างตัวติดตั้งใน dist/
+```
+
+โครงสร้าง:
+
+| Path | หน้าที่ |
+|---|---|
+| `src/main` | Electron main process: Discord bot, voice, audio mixer, library, IPC |
+| `src/main/audio` | ffmpeg decoder, mixer (crossfade, layers, limiter), Opus stream |
+| `src/preload` | bridge ที่อนุญาตเฉพาะ channel ที่กำหนด |
+| `src/renderer` | React UI (Tailwind, Zustand, i18n ไทย/อังกฤษ) |
+| `src/shared` | type และ zod schema ของ IPC ที่ใช้ร่วมกัน |
+| `resources/default-library` | ชุดเสียงตั้งต้น + `manifest.json` + `CREDITS.md` |
+| `scripts/build-pack.mjs` | สร้างชุดเสียงตั้งต้นใหม่ |
+
+### ปล่อยเวอร์ชันใหม่
+
+```powershell
+npm version patch
+git push --follow-tags
+```
+
+GitHub Actions จะ build ตัวติดตั้งและสร้าง **draft release** ให้ ทดสอบตัวติดตั้งจาก draft ก่อน แล้วกด Publish แอปของทุกคนจะอัปเดตเองตอนเปิดแอปครั้งถัดไป ห้ามสร้าง release อื่นที่ไม่ใช่ตัวแอปใน repo นี้ เพราะ auto-update อ่านจาก "latest release"
+
+### เพิ่มเพลงเข้าชุดเสียงตั้งต้น
+
+ใช้เฉพาะไฟล์ที่เป็น CC0 หรือ CC-BY (ตรวจ license ทีละไฟล์) วางไฟล์ต้นฉบับใน `scripts/.pack-src/` แล้วสร้าง `scripts/pack-sources.json`:
+
+```json
+[
+  {
+    "id": "builtin.music.tavern-jig",
+    "src": "tavern-jig.mp3",
+    "title": "Tavern Jig",
+    "kind": "music",
+    "tabs": ["builtin.tavern"],
+    "license": "CC-BY-4.0",
+    "author": "ชื่อผู้แต่ง",
+    "sourceUrl": "https://..."
+  }
+]
+```
+
+จากนั้นเพิ่ม `PACK_VERSION` ใน `scripts/build-pack.mjs` แล้วรัน `npm run generate:pack` แอปจะเพิ่มเพลงใหม่ให้ผู้ใช้เดิมโดยไม่ทับสิ่งที่ผู้ใช้แก้ไว้
+
+## License
+
+MIT สำหรับ source code ส่วน FFmpeg ที่แนบมาเป็น GPLv3 และเสียงในชุดตั้งต้นดูได้ที่ `resources/default-library/CREDITS.md`

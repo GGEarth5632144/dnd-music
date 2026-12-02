@@ -1,0 +1,410 @@
+{
+  "version": 1,
+  "tabs": [
+    {
+      "id": "builtin.town",
+      "name": {
+        "th": "เมือง",
+        "en": "Town"
+      },
+      "icon": "castle",
+      "color": "#2563eb",
+      "mode": "shuffle",
+      "ambience": []
+    },
+    {
+      "id": "builtin.shop",
+      "name": {
+        "th": "ร้านค้า",
+        "en": "Shop"
+      },
+      "icon": "store",
+      "color": "#059669",
+      "mode": "shuffle",
+      "ambience": []
+    },
+    {
+      "id": "builtin.tavern",
+      "name": {
+        "th": "โรงเตี๊ยม",
+        "en": "Tavern"
+      },
+      "icon": "beer",
+      "color": "#d97706",
+      "mode": "shuffle",
+      "ambience": [
+        "builtin.amb.fire"
+      ]
+    },
+    {
+      "id": "builtin.travel",
+      "name": {
+        "th": "เดินทาง",
+        "en": "Travel"
+      },
+      "icon": "tree",
+      "color": "#65a30d",
+      "mode": "shuffle",
+      "ambience": [
+        "builtin.amb.wind"
+      ]
+    },
+    {
+      "id": "builtin.dungeon",
+      "name": {
+        "th": "ดันเจี้ยน",
+        "en": "Dungeon"
+      },
+      "icon": "skull",
+      "color": "#78716c",
+      "mode": "shuffle",
+      "ambience": [
+        "builtin.amb.cave"
+      ]
+    },
+    {
+      "id": "builtin.combat",
+      "name": {
+        "th": "ต่อสู้",
+        "en": "Combat"
+      },
+      "icon": "swords",
+      "color": "#dc2626",
+      "mode": "shuffle",
+      "ambience": []
+    },
+    {
+      "id": "builtin.boss",
+      "name": {
+        "th": "บอส",
+        "en": "Boss"
+      },
+      "icon": "crown",
+      "color": "#9333ea",
+      "mode": "shuffle",
+      "ambience": []
+    },
+    {
+      "id": "builtin.mystery",
+      "name": {
+        "th": "ลึกลับ",
+        "en": "Mystery"
+      },
+      "icon": "ghost",
+      "color": "#4f46e5",
+      "mode": "shuffle",
+      "ambience": [
+        "builtin.amb.cave"
+      ]
+    },
+    {
+      "id": "builtin.rest",
+      "name": {
+        "th": "พักผ่อน",
+        "en": "Rest"
+      },
+      "icon": "tent",
+      "color": "#c9a227",
+      "mode": "shuffle",
+      "ambience": [
+        "builtin.amb.fire",
+        "builtin.amb.night"
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "id": "builtin.amb.rain",
+      "file": "ambience/rain.ogg",
+      "title": "Rain / ฝนตก",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.travel",
+        "builtin.rest",
+        "builtin.mystery"
+      ],
+      "durationMs": 60010,
+      "gainDb": 2.8,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.amb.wind",
+      "file": "ambience/wind.ogg",
+      "title": "Wind / ลมพัด",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.travel",
+        "builtin.boss"
+      ],
+      "durationMs": 60010,
+      "gainDb": -2.9,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.amb.ocean",
+      "file": "ambience/ocean.ogg",
+      "title": "Ocean waves / คลื่นทะเล",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.travel",
+        "builtin.town"
+      ],
+      "durationMs": 60010,
+      "gainDb": -3.2,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.amb.cave",
+      "file": "ambience/cave.ogg",
+      "title": "Dark cave / ถ้ำมืด",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.dungeon",
+        "builtin.mystery",
+        "builtin.boss"
+      ],
+      "durationMs": 60010,
+      "gainDb": -0.2,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.amb.night",
+      "file": "ambience/night.ogg",
+      "title": "Night crickets / กลางคืน",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.rest",
+        "builtin.mystery",
+        "builtin.travel"
+      ],
+      "durationMs": 60010,
+      "gainDb": 7.6,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.amb.fire",
+      "file": "ambience/fire.ogg",
+      "title": "Campfire / กองไฟ",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.tavern",
+        "builtin.rest"
+      ],
+      "durationMs": 60010,
+      "gainDb": 0.3,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.sfx.sword",
+      "file": "sfx/sword.ogg",
+      "title": "Sword clash",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 1410,
+      "gainDb": -3.2,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.sfx.hit",
+      "file": "sfx/hit.ogg",
+      "title": "Heavy hit",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 810,
+      "gainDb": -1,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.sfx.horn",
+      "file": "sfx/horn.ogg",
+      "title": "War horn",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 3010,
+      "gainDb": -2.2,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.sfx.magic",
+      "file": "sfx/magic.ogg",
+      "title": "Magic spell",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 2250,
+      "gainDb": 5.1,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.sfx.mystery",
+      "file": "sfx/mystery.ogg",
+      "title": "Mystery chime",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 3410,
+      "gainDb": 4.7,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.sfx.thunder",
+      "file": "sfx/thunder.ogg",
+      "title": "Thunder",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 4510,
+      "gainDb": -6.5,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.sfx.bell",
+      "file": "sfx/bell.ogg",
+      "title": "Bell",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 3510,
+      "gainDb": -1.3,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.sfx.coins",
+      "file": "sfx/coins.ogg",
+      "title": "Coins",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 910,
+      "gainDb": 0.4,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    },
+    {
+      "id": "builtin.sfx.heartbeat",
+      "file": "sfx/heartbeat.ogg",
+      "title": "Heartbeat",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 2610,
+      "gainDb": -4.5,
+      "license": "CC0-1.0",
+      "author": "DND Music (generated)",
+      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+    }
+  ],
+  "sfxPads": [
+    {
+      "id": "builtin.sfx.sword.pad",
+      "trackId": "builtin.sfx.sword",
+      "label": {
+        "th": "ดาบกระทบ",
+        "en": "Sword clash"
+      },
+      "category": "combat",
+      "slot": 1
+    },
+    {
+      "id": "builtin.sfx.hit.pad",
+      "trackId": "builtin.sfx.hit",
+      "label": {
+        "th": "ทุบหนัก",
+        "en": "Heavy hit"
+      },
+      "category": "combat",
+      "slot": 2
+    },
+    {
+      "id": "builtin.sfx.horn.pad",
+      "trackId": "builtin.sfx.horn",
+      "label": {
+        "th": "แตรศึก",
+        "en": "War horn"
+      },
+      "category": "combat",
+      "slot": 3
+    },
+    {
+      "id": "builtin.sfx.magic.pad",
+      "trackId": "builtin.sfx.magic",
+      "label": {
+        "th": "ร่ายเวท",
+        "en": "Magic spell"
+      },
+      "category": "magic",
+      "slot": 4
+    },
+    {
+      "id": "builtin.sfx.mystery.pad",
+      "trackId": "builtin.sfx.mystery",
+      "label": {
+        "th": "เสียงลึกลับ",
+        "en": "Mystery chime"
+      },
+      "category": "magic",
+      "slot": 5
+    },
+    {
+      "id": "builtin.sfx.thunder.pad",
+      "trackId": "builtin.sfx.thunder",
+      "label": {
+        "th": "ฟ้าผ่า",
+        "en": "Thunder"
+      },
+      "category": "nature",
+      "slot": 6
+    },
+    {
+      "id": "builtin.sfx.bell.pad",
+      "trackId": "builtin.sfx.bell",
+      "label": {
+        "th": "ระฆัง",
+        "en": "Bell"
+      },
+      "category": "town",
+      "slot": 7
+    },
+    {
+      "id": "builtin.sfx.coins.pad",
+      "trackId": "builtin.sfx.coins",
+      "label": {
+        "th": "เหรียญ",
+        "en": "Coins"
+      },
+      "category": "town",
+      "slot": 8
+    },
+    {
+      "id": "builtin.sfx.heartbeat.pad",
+      "trackId": "builtin.sfx.heartbeat",
+      "label": {
+        "th": "หัวใจเต้น",
+        "en": "Heartbeat"
+      },
+      "category": "other",
+      "slot": 9
+    }
+  ]
+}
