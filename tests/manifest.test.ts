@@ -63,6 +63,16 @@ describe('applyManifest', () => {
     expect(lib.sfxPads.find((p) => p.id === 'user-pad')!.slot).toBe(1)
   })
 
+  it('inserts a newly shipped tab next to its manifest neighbour', () => {
+    const lib = empty()
+    applyManifest(lib, manifest(1))
+    lib.tabs.push({ ...lib.tabs[0]!, id: 'user-tab', name: 'Mine', source: 'user' })
+    const next = manifest(2)
+    next.tabs.push({ id: 'builtin.guild', name: { th: 'กิลด์', en: 'Guild' }, icon: 'shield', color: '#b45309', mode: 'shuffle', ambience: [] })
+    applyManifest(lib, next)
+    expect(lib.tabs.map((t) => t.id)).toEqual(['builtin.tavern', 'builtin.guild', 'user-tab'])
+  })
+
   it('drops built-in tracks that are no longer shipped', () => {
     const lib = empty()
     applyManifest(lib, manifest(1, true))

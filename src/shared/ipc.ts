@@ -13,6 +13,7 @@ import {
   type PackCredit,
   type Settings,
   type SfxPad,
+  type StartupUpdateResult,
   type Tab
 } from './types'
 
@@ -26,6 +27,8 @@ export const ipcSchemas = {
   'app.openFolder': z.object({ which: z.enum(['library', 'logs']) }),
   'app.setWindowMode': z.object({ compact: z.boolean().optional(), alwaysOnTop: z.boolean().optional() }),
   'app.installUpdate': z.undefined(),
+  'update.startupCheck': z.undefined(),
+  'update.download': z.undefined(),
   'app.getCredits': z.undefined(),
 
   'setup.validateToken': z.object({ token: z.string().trim().min(50).max(120) }),
@@ -114,6 +117,8 @@ export interface IpcOutputs {
   'app.openFolder': void
   'app.setWindowMode': void
   'app.installUpdate': void
+  'update.startupCheck': StartupUpdateResult
+  'update.download': void
   'app.getCredits': PackCredit[]
   'setup.validateToken': BotInfo
   'setup.saveToken': BotInfo

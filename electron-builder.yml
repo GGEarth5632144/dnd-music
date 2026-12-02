@@ -23,13 +23,25 @@ win:
         - x64
   icon: build/icon.png
 nsis:
-  oneClick: true
-  perMachine: false
+  # Assisted installer: language > folder (default C:\Program Files\DND Music) > install > finish.
+  # Every page before files are copied has a Cancel button.
+  oneClick: false
+  perMachine: true
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  multiLanguageInstaller: true
+  installerLanguages:
+    - th_TH
+    - en_US
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  runAfterFinish: true
   # No spaces: GitHub renames spaces in release assets, which would break auto-update lookups.
   artifactName: DND-Music-Setup-${version}.${ext}
   shortcutName: DND Music
   uninstallDisplayName: DND Music
-  deleteAppDataOnUninstall: false
+  # Asks on uninstall whether to also delete the music library and settings.
+  include: build/installer.nsh
 publish:
   provider: github
   owner: GGEarth5632144

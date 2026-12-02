@@ -8,6 +8,8 @@ export const INVOKE_CHANNELS = [
   'app.openFolder',
   'app.setWindowMode',
   'app.installUpdate',
+  'update.startupCheck',
+  'update.download',
   'app.getCredits',
   'setup.validateToken',
   'setup.saveToken',

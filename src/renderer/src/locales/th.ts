@@ -229,6 +229,19 @@ export const th = {
     icons: 'Lucide icons (ISC License)',
     libs: 'Electron, React, discord.js, @discordjs/voice, opusscript และอื่นๆ (MIT / Apache-2.0 / ISC)'
   },
+  update: {
+    checking: 'กำลังตรวจสอบอัปเดต...',
+    current: 'เวอร์ชันที่ใช้อยู่ {{version}}',
+    available: 'มีเวอร์ชันใหม่ {{version}}',
+    whatsNew: 'มีอะไรใหม่',
+    now: 'อัปเดตเลย',
+    later: 'ไว้ทีหลัง',
+    laterHint: 'ถ้าเลือกไว้ทีหลัง แอปจะโหลดไว้เบื้องหลังและติดตั้งตอนปิดแอป',
+    downloading: 'กำลังดาวน์โหลดเวอร์ชัน {{version}}',
+    restarting: 'กำลังติดตั้งและเปิดแอปใหม่...',
+    failed: 'อัปเดตไม่สำเร็จ จะลองใหม่ครั้งหน้าที่เปิดแอป',
+    openApp: 'เข้าแอปเลย'
+  },
   codes: {
     generic: 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง',
     ipc: { invalidInput: 'ข้อมูลไม่ถูกต้อง', untrusted: 'คำขอถูกปฏิเสธ' },

@@ -193,7 +193,10 @@ export function SettingsPage({ onChangeToken }: { onChangeToken: () => void }) {
         <Section title={t('settings.about')}>
           <p className="text-sm">{t('settings.version', { version: app.appVersion })}</p>
           <p className="text-sm text-muted">
-            {app.update.status === 'available' && t('settings.updateAvailable', { version: app.update.version })}
+            {(app.update.status === 'available' || app.update.status === 'downloading') &&
+              `${t('settings.updateAvailable', { version: app.update.version })} ${app.update.percent}%`}
+            {app.update.status === 'checking' && t('update.checking')}
+            {app.update.status === 'error' && t('update.failed')}
             {app.update.status === 'downloaded' && t('settings.updateDownloaded', { version: app.update.version })}
             {app.update.status === 'none' && t('settings.upToDate')}
           </p>

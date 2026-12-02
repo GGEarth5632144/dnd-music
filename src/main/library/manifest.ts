@@ -133,7 +133,15 @@ export function applyManifest(library: Library, manifest: Manifest, now = Date.n
         removedBuiltin: [],
         createdAt: now
       }
-      library.tabs.push(created)
+      // Place a newly shipped tab right after the built-in tab that precedes it in the manifest,
+      // so a pack update adds e.g. "Guild" next to "Tavern" instead of at the far end.
+      const manifestIndex = manifest.tabs.findIndex((t) => t.id === mt.id)
+      const previousId = manifest.tabs
+        .slice(0, manifestIndex)
+        .reverse()
+        .find((t) => library.tabs.some((x) => x.id === t.id))?.id
+      const insertAt = previousId ? library.tabs.findIndex((x) => x.id === previousId) + 1 : library.tabs.length
+      library.tabs.splice(insertAt, 0, created)
       continue
     }
     for (const trackId of members) {

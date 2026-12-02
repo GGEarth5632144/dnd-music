@@ -146,7 +146,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     const ids = this.library.playableMusic(tabId).map((t) => t.id)
     this.mode = tab.mode
     this.activeTabId = tabId
-    this.queue = tab.mode === 'shuffle' ? shuffle(ids) : ids
+    this.queue = tab.mode === 'shuffle' ? shuffle(ids) : tab.mode === 'loop_one' ? ids.slice(0, 1) : ids
     this.queueIndex = this.queue.length > 0 ? 0 : -1
     const first = this.queue[0]
     if (first) this.startMusic(this.library.getTrack(first), this.crossfadeFor(tabId))
@@ -285,7 +285,9 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   }
 
   private startMusic(track: Track, crossfadeMs: number): void {
-    const loop = this.mode === 'loop_one'
+    // Music never uses ffmpeg's hard loop: "loop one" re-queues the same track and crossfades into it,
+    // so a piece with a real ending still loops without a gap or a jump.
+    const loop = false
     const hadMusic = this.music !== null
     this.fadeOutMusic(crossfadeMs)
     const layer = this.addLayer(

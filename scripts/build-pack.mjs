@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = join(root, 'resources', 'default-library')
 const sourcesFile = join(root, 'scripts', 'pack-sources.json')
 const sourcesDir = join(root, 'scripts', '.pack-src')
-const PACK_VERSION = 1
+const PACK_VERSION = 2
 const TARGET_LUFS = -18
 const ALLOWED_LICENSES = new Set(['CC0-1.0', 'CC-BY-3.0', 'CC-BY-4.0'])
 const GENERATED = { license: 'CC0-1.0', author: 'DND Music (generated)', sourceUrl: 'https://github.com/GGEarth5632144/dnd-music' }
@@ -22,6 +22,7 @@ const TABS = [
   { id: 'builtin.town', name: { th: 'เมือง', en: 'Town' }, icon: 'castle', color: '#2563eb', ambience: [] },
   { id: 'builtin.shop', name: { th: 'ร้านค้า', en: 'Shop' }, icon: 'store', color: '#059669', ambience: [] },
   { id: 'builtin.tavern', name: { th: 'โรงเตี๊ยม', en: 'Tavern' }, icon: 'beer', color: '#d97706', ambience: ['builtin.amb.fire'] },
+  { id: 'builtin.guild', name: { th: 'กิลด์', en: 'Guild' }, icon: 'shield', color: '#b45309', ambience: [] },
   { id: 'builtin.travel', name: { th: 'เดินทาง', en: 'Travel' }, icon: 'tree', color: '#65a30d', ambience: ['builtin.amb.wind'] },
   { id: 'builtin.dungeon', name: { th: 'ดันเจี้ยน', en: 'Dungeon' }, icon: 'skull', color: '#78716c', ambience: ['builtin.amb.cave'] },
   { id: 'builtin.combat', name: { th: 'ต่อสู้', en: 'Combat' }, icon: 'swords', color: '#dc2626', ambience: [] },

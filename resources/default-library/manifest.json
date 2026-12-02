@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "tabs": [
     {
       "id": "builtin.town",
@@ -35,6 +35,17 @@
       "ambience": [
         "builtin.amb.fire"
       ]
+    },
+    {
+      "id": "builtin.guild",
+      "name": {
+        "th": "กิลด์",
+        "en": "Guild"
+      },
+      "icon": "shield",
+      "color": "#b45309",
+      "mode": "shuffle",
+      "ambience": []
     },
     {
       "id": "builtin.travel",
@@ -213,7 +224,7 @@
       "kind": "sfx",
       "tabs": [],
       "durationMs": 1410,
-      "gainDb": -3.2,
+      "gainDb": -3.4,
       "license": "CC0-1.0",
       "author": "DND Music (generated)",
       "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
@@ -225,7 +236,7 @@
       "kind": "sfx",
       "tabs": [],
       "durationMs": 810,
-      "gainDb": -1,
+      "gainDb": -0.5,
       "license": "CC0-1.0",
       "author": "DND Music (generated)",
       "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { OctagonX, Pause, Play, SkipForward, Square, TriangleAlert } from 'lucide-react'
+import { OctagonX, Pause, Play, SkipForward, Square, TriangleAlert, X } from 'lucide-react'
 import { BUSES, type Bus } from '@shared/types'
 import { call } from '../lib/api'
 import { cx, formatDuration, text } from '../lib/format'
@@ -94,6 +94,22 @@ export function NowPlayingInfo() {
         </div>
         <span>{formatDuration(music?.durationMs ?? 0)}</span>
       </div>
+      {app.playback.ambience.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {app.playback.ambience.map((id) => (
+            <button
+              key={id}
+              type="button"
+              title={t('common.stop')}
+              onClick={() => void attempt(call('playback.toggleAmbience', { trackId: id }))}
+              className="inline-flex max-w-48 items-center gap-1 rounded-full bg-panel-2 px-2 py-0.5 text-[11px] text-muted hover:text-text"
+            >
+              <span className="truncate">{library.tracks.find((x) => x.id === id)?.title ?? '...'}</span>
+              <X className="size-3 shrink-0" />
+            </button>
+          ))}
+        </div>
+      )}
       {notInVoice && (
         <p className="mt-1 flex items-center gap-1 text-[11px] text-gold">
           <TriangleAlert className="size-3" />
@@ -106,7 +122,7 @@ export function NowPlayingInfo() {
 
 export function NowPlaying() {
   return (
-    <footer className="flex h-20 shrink-0 items-center gap-6 border-t border-line bg-panel px-5">
+    <footer className="flex min-h-20 shrink-0 py-2 items-center gap-6 border-t border-line bg-panel px-5">
       <NowPlayingInfo />
       <Transport size="lg" />
       <VolumeSliders />

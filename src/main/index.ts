@@ -17,7 +17,7 @@ import { getPaths } from './paths'
 import { PlaybackController } from './playback'
 import { SettingsService } from './settings'
 import { clearToken, loadToken, normalizeToken, saveToken } from './token'
-import { initUpdater, installUpdateNow } from './updater'
+import { checkOnStartup, initUpdater, installUpdateNow, startDownload } from './updater'
 import { AppTray, applyWindowMode, createMainWindow, openExternalSafe } from './window'
 
 registerMediaScheme()
@@ -35,7 +35,7 @@ function run(): void {
   let quitting = false
   let shutdownDone = false
   let trayHintShown = false
-  let updateState: AppState['update'] = { status: 'none', version: null }
+  let updateState: AppState['update'] = { status: 'none', version: null, percent: 0 }
 
   const showWindow = (): void => {
     if (!win) return
@@ -154,6 +154,8 @@ function run(): void {
         if (updateState.status !== 'downloaded') throw new AppError('update.notReady')
         installUpdateNow()
       },
+      'update.startupCheck': () => checkOnStartup(),
+      'update.download': () => startDownload(),
       'app.getCredits': () => library.credits(),
 
       'setup.validateToken': ({ token }) => fetchBotInfo(normalizeToken(token)),

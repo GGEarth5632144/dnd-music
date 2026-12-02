@@ -233,6 +233,19 @@ export const en: Shape<typeof th> = {
     icons: 'Lucide icons (ISC License)',
     libs: 'Electron, React, discord.js, @discordjs/voice, opusscript and more (MIT / Apache-2.0 / ISC)'
   },
+  update: {
+    checking: 'Checking for updates...',
+    current: 'Current version {{version}}',
+    available: 'Version {{version}} is available',
+    whatsNew: "What's new",
+    now: 'Update now',
+    later: 'Later',
+    laterHint: 'If you choose Later, the update downloads in the background and installs when you close the app.',
+    downloading: 'Downloading version {{version}}',
+    restarting: 'Installing and restarting...',
+    failed: 'The update failed. It will try again next time you open the app.',
+    openApp: 'Open the app'
+  },
   codes: {
     generic: 'Something went wrong. Please try again.',
     ipc: { invalidInput: 'Invalid input', untrusted: 'Request rejected' },

@@ -208,7 +208,18 @@ export interface AppState {
     sfx: string[]
     volumes: Volumes
   }
-  update: { status: 'none' | 'available' | 'downloaded'; version: string | null }
+  update: {
+    status: 'none' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
+    version: string | null
+    percent: number
+  }
+}
+
+export interface StartupUpdateResult {
+  /** "skipped" = offline or GitHub too slow; the app opens normally. */
+  status: 'none' | 'available' | 'skipped'
+  version: string | null
+  notes: string
 }
 
 export interface LibraryView {

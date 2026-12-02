@@ -86,6 +86,11 @@ export function TrackRow({ track, tab }: { track: Track; tab: Tab | null }) {
         <div className={cx('truncate text-sm', isPlaying && 'font-semibold text-gold')}>
           {isDefault && <Star className="mr-1 inline size-3 -translate-y-px fill-gold text-gold" />}
           {track.title}
+          {isAmbience && (
+            <span className="ml-2 rounded bg-panel-2 px-1.5 py-0.5 align-middle text-[10px] font-normal text-muted">
+              {t('tracks.kinds.ambience')}
+            </span>
+          )}
         </div>
         {track.tags.length > 0 && <div className="truncate text-xs text-muted">{track.tags.join(' · ')}</div>}
       </div>

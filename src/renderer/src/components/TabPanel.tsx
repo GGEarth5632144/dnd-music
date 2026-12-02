@@ -25,6 +25,8 @@ export function TabPanel() {
     [tab, byId]
   )
   const music = tracks.filter((x) => x.kind === 'music')
+  // Music and ambience share one list: music first, then the loops that play on top of it.
+  const ordered = [...music, ...tracks.filter((x) => x.kind === 'ambience')]
 
   const query = search.trim().toLowerCase()
   const results = useMemo(
@@ -91,7 +93,7 @@ export function TabPanel() {
               results.map((track) => <TrackRow key={track.id} track={track} tab={null} />)
             )}
           </>
-        ) : music.length === 0 ? (
+        ) : ordered.length === 0 ? (
           <EmptyState
             icon={ListMusic}
             title={t('tabs.emptyMusic')}
@@ -103,7 +105,7 @@ export function TabPanel() {
             }
           />
         ) : (
-          music.map((track) => <TrackRow key={track.id} track={track} tab={tab} />)
+          ordered.map((track) => <TrackRow key={track.id} track={track} tab={tab} />)
         )}
       </div>
     </section>

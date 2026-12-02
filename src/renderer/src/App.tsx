@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LoaderCircle } from 'lucide-react'
 import { call, subscribe } from './lib/api'
@@ -14,6 +14,7 @@ import { LibraryPage } from './pages/Library'
 import { SettingsPage } from './pages/Settings'
 import { LicensesPage } from './pages/Licenses'
 import { Setup } from './pages/Setup'
+import { UpdateGate } from './pages/UpdateGate'
 
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
@@ -29,6 +30,8 @@ export function App() {
   const wizardOpen = useStore((s) => s.setupOpen)
   const setWizardOpen = useStore((s) => s.setSetupOpen)
   const autoOpened = useRef(false)
+  const [gateDone, setGateDone] = useState(false)
+  const finishGate = useCallback(() => setGateDone(true), [])
 
   useEffect(() => {
     const { setApp, setLibrary, setSettings, pushToast, setImportProgress } = useStore.getState()
@@ -63,7 +66,7 @@ export function App() {
 
   // In-app shortcuts: number keys fire SFX quick slots, Space pauses, Shift+Esc is the panic button.
   useEffect(() => {
-    if (wizardOpen) return
+    if (wizardOpen || !gateDone) return
     const onKey = (e: KeyboardEvent): void => {
       const state = useStore.getState()
       if (state.dialog || isTyping(e.target) || e.ctrlKey || e.altKey || e.metaKey) return
@@ -79,13 +82,22 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [wizardOpen])
+  }, [wizardOpen, gateDone])
 
   if (!app || !library || !settings) {
     return (
       <div className="flex h-full items-center justify-center text-muted">
         <LoaderCircle className="size-6 animate-spin" />
       </div>
+    )
+  }
+
+  if (!gateDone) {
+    return (
+      <>
+        <UpdateGate onDone={finishGate} />
+        <Toasts />
+      </>
     )
   }
 

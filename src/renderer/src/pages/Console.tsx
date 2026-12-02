@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { useStore } from '../lib/store'
-import { AmbiencePanel } from '../components/AmbiencePanel'
 import { NowPlaying } from '../components/NowPlaying'
 import { SfxBoard } from '../components/SfxBoard'
 import { TabBar } from '../components/TabBar'
@@ -26,7 +25,6 @@ export function Console() {
           <TabPanel />
         </div>
         <aside className="flex w-[22rem] shrink-0 flex-col border-l border-line bg-panel/40">
-          <AmbiencePanel />
           <SfxBoard />
         </aside>
       </div>
