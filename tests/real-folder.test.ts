@@ -35,7 +35,7 @@ describe.runIf(!!folder && existsSync(folder))('real folder scan', () => {
       t.type === 'existing' ? t.tabId!.replace('builtin.', '') : t.type === 'new' ? `NEW:${t.name}` : '-'
     const lines = scan.items.map(
       (i) =>
-        `${i.relPath.padEnd(58).slice(0, 58)} | ${i.suggestion.kind.padEnd(8)} | ${tabName(i.suggestion.tab).padEnd(22)} | ${i.suggestion.kind === 'sfx' ? i.suggestion.sfxCategory : ''} | ${i.suggestion.title} | ${i.errorCode ?? ''}`
+        `${i.relPath.padEnd(58).slice(0, 58)} | ${i.suggestion.kind.padEnd(8)} | ${tabName(i.suggestion.tab).padEnd(22)} | ${i.suggestion.kind === 'sfx' ? i.suggestion.sfxCategory : ''} | ${i.suggestion.title} | ${i.errorCode ?? ''}${i.duplicateOf ? `DUP:${i.duplicateOf}` : ''}`
     )
     writeFileSync(process.env.DND_REAL_OUT ?? join(tmpdir(), 'dnd-real-scan.txt'), lines.join('\n'))
     const summary: Record<string, number> = {}

@@ -25,11 +25,11 @@ async function drain(source: FfmpegSource, maxMs = 15_000): Promise<number> {
 
 describe('FfmpegSource (real ffmpeg)', () => {
   it('decodes a bundled SFX into the right number of 20 ms frames', async () => {
-    const source = new FfmpegSource({ file: join(pack, 'sfx', 'bell.ogg') }, false)
+    const source = new FfmpegSource({ file: join(pack, 'sfx', 'cave-in.ogg') }, false)
     const frames = await drain(source)
-    // bell.ogg is about 3.5 s long: 175 frames give or take encoder padding.
-    expect(frames).toBeGreaterThan(165)
-    expect(frames).toBeLessThan(185)
+    // cave-in.ogg is about 4 s long: 200 frames give or take encoder padding.
+    expect(frames).toBeGreaterThan(190)
+    expect(frames).toBeLessThan(210)
     source.destroy()
   })
 
@@ -52,7 +52,7 @@ describe('FfmpegSource (real ffmpeg)', () => {
   it('mixes real decoded audio into an audible, unclipped frame stream', async () => {
     const core = new MixCore(FULL_VOLUME)
     core.add(new Layer('rain', 'ambience', new FfmpegSource({ file: join(pack, 'ambience', 'rain.ogg') }, true), 1, 0))
-    core.add(new Layer('thunder', 'sfx', new FfmpegSource({ file: join(pack, 'sfx', 'thunder.ogg') }, false), 2, 0))
+    core.add(new Layer('thunder', 'sfx', new FfmpegSource({ file: join(pack, 'sfx', 'fireball.ogg') }, false), 2, 0))
     await new Promise((r) => setTimeout(r, 800)) // let ffmpeg fill its buffers
     let loudest = 0
     for (let i = 0; i < 50; i++) loudest = Math.max(loudest, peak(core.mixFrame()))

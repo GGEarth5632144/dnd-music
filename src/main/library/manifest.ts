@@ -29,7 +29,9 @@ export const ManifestSchema = z.object({
       gainDb: z.number().default(0),
       license: z.string(),
       author: z.string(),
-      sourceUrl: z.string()
+      sourceUrl: z.string(),
+      /** SHA-256 of the original source file, so importing that same file later is caught as a duplicate. */
+      sourceHash: z.string().optional()
     })
   ),
   sfxPads: z
@@ -94,6 +96,7 @@ export function applyManifest(library: Library, manifest: Manifest, now = Date.n
       existing.license = mt.license
       existing.author = mt.author
       existing.sourceUrl = mt.sourceUrl
+      existing.hash = mt.sourceHash
       continue
     }
     library.tracks.push({
@@ -109,6 +112,7 @@ export function applyManifest(library: Library, manifest: Manifest, now = Date.n
       license: mt.license,
       author: mt.author,
       sourceUrl: mt.sourceUrl,
+      hash: mt.sourceHash,
       hidden: false,
       createdAt: now
     })

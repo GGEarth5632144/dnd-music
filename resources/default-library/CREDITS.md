@@ -1,17 +1,54 @@
 # Default pack credits
 
-- Rain / ฝนตก: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Wind / ลมพัด: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Ocean waves / คลื่นทะเล: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Dark cave / ถ้ำมืด: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Night crickets / กลางคืน: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Campfire / กองไฟ: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Sword clash: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Heavy hit: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- War horn: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Magic spell: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Mystery chime: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Thunder: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Bell: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Coins: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
-- Heartbeat: DND Music (generated), CC0-1.0, https://github.com/GGEarth5632144/dnd-music
+All sounds are CC0 (public domain). Credit is not required but is given with thanks.
+
+- Campfire / กองไฟ: PagDev (OpenGameArt), CC0-1.0, https://opengameart.org/art-search?keys=Fireplace+Sound+loop
+- Tavern crowd / เสียงคนในร้าน: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Crowd+Shouting+Speaking+Ambience
+- Outdoors / กลางแจ้ง: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=AMB+Outside+1
+- Forest morning / ป่ายามเช้า: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=AMB+Morning+Sounds
+- Rain / ฝนตก: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Rain+in+the+Gutter+Loop
+- Wind / ลมพัด: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=wind+whoosh+loop
+- River / ลำธาร: RandomMind (OpenGameArt), CC0-1.0, https://opengameart.org/art-search?keys=Sea+and+river+wave+sounds
+- Night crickets / กลางคืน: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Crickets+Ambient+Noise
+- Dripping cave / ถ้ำน้ำหยด: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Dripping+water+loop
+- Dungeon / ดันเจี้ยน: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Loopable+Dungeon+Ambience
+- Dark drone 1 / มืดมน 1: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Dark+Ambiences
+- Dark drone 2 / มืดมน 2: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Dark+Ambiences
+- Dark drone 3 / มืดมน 3: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Dark+Ambiences
+- Dark drone 4 / มืดมน 4: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Dark+Ambiences
+- Dark drone 5 / มืดมน 5: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Dark+Ambiences
+- Sword slash: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Sword slash 2: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Steel clash: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Draw dagger: Kenney, CC0-1.0, https://kenney.nl/assets/rpg-audio
+- Axe chop: Kenney, CC0-1.0, https://kenney.nl/assets/rpg-audio
+- Chains: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Spell cast: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Spell cast 2: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Fire spell: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Fireball: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Flame burst: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Monster roar: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-creature-sfx
+- Big roar: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-creature-sfx
+- Troll: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-creature-sfx
+- Wolf howl: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-creature-sfx
+- Monster growl: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-creature-sfx
+- Creature hurt: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-creature-sfx
+- Creature dies: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-creature-sfx
+- Slime: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-creature-sfx
+- Scream: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-creature-sfx
+- Grunt: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-creature-sfx
+- Door open: Kenney, CC0-1.0, https://kenney.nl/assets/rpg-audio
+- Door close: Kenney, CC0-1.0, https://kenney.nl/assets/rpg-audio
+- Creaky door: Kenney, CC0-1.0, https://kenney.nl/assets/rpg-audio
+- Lock: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Footstep: Kenney, CC0-1.0, https://kenney.nl/assets/rpg-audio
+- Book open: Kenney, CC0-1.0, https://kenney.nl/assets/rpg-audio
+- Page flip: Kenney, CC0-1.0, https://kenney.nl/assets/rpg-audio
+- Cave in: OpenGameArt contributor, CC0-1.0, https://opengameart.org/art-search?keys=Cave+In
+- Coins: Kenney, CC0-1.0, https://kenney.nl/assets/rpg-audio
+- Coin pouch: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Gem: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Item pickup: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Stone: rubberduck (OpenGameArt), CC0-1.0, https://opengameart.org/content/80-cc0-rpg-sfx
+- Leather bag: Kenney, CC0-1.0, https://kenney.nl/assets/rpg-audio

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "tabs": [
     {
       "id": "builtin.town",
@@ -10,7 +10,9 @@
       "icon": "castle",
       "color": "#2563eb",
       "mode": "shuffle",
-      "ambience": []
+      "ambience": [
+        "builtin.amb.outdoors"
+      ]
     },
     {
       "id": "builtin.shop",
@@ -33,6 +35,7 @@
       "color": "#d97706",
       "mode": "shuffle",
       "ambience": [
+        "builtin.amb.tavern-crowd",
         "builtin.amb.fire"
       ]
     },
@@ -57,7 +60,7 @@
       "color": "#65a30d",
       "mode": "shuffle",
       "ambience": [
-        "builtin.amb.wind"
+        "builtin.amb.forest"
       ]
     },
     {
@@ -70,7 +73,7 @@
       "color": "#78716c",
       "mode": "shuffle",
       "ambience": [
-        "builtin.amb.cave"
+        "builtin.amb.dungeon"
       ]
     },
     {
@@ -93,7 +96,9 @@
       "icon": "crown",
       "color": "#9333ea",
       "mode": "shuffle",
-      "ambience": []
+      "ambience": [
+        "builtin.amb.dark-1"
+      ]
     },
     {
       "id": "builtin.mystery",
@@ -105,7 +110,7 @@
       "color": "#4f46e5",
       "mode": "shuffle",
       "ambience": [
-        "builtin.amb.cave"
+        "builtin.amb.dark-5"
       ]
     },
     {
@@ -125,6 +130,72 @@
   ],
   "tracks": [
     {
+      "id": "builtin.amb.fire",
+      "file": "ambience/fire.ogg",
+      "title": "Campfire / กองไฟ",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.tavern",
+        "builtin.rest"
+      ],
+      "durationMs": 29270,
+      "gainDb": 12,
+      "license": "CC0-1.0",
+      "author": "PagDev (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Fireplace+Sound+loop",
+      "sourceHash": "85ca0cc60d0c037fff8b185e31ad1fcdbda6ce45eee17c3ee1318d1b8f59e330"
+    },
+    {
+      "id": "builtin.amb.tavern-crowd",
+      "file": "ambience/tavern-crowd.ogg",
+      "title": "Tavern crowd / เสียงคนในร้าน",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.tavern",
+        "builtin.shop",
+        "builtin.town"
+      ],
+      "durationMs": 27390,
+      "gainDb": -3.9,
+      "license": "CC0-1.0",
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Crowd+Shouting+Speaking+Ambience",
+      "sourceHash": "a2c23a64c127c77717cbe4abb21f138bac9d9aa6cb3cc89d62bab5d0d96dd7ca"
+    },
+    {
+      "id": "builtin.amb.outdoors",
+      "file": "ambience/outdoors.ogg",
+      "title": "Outdoors / กลางแจ้ง",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.town",
+        "builtin.shop",
+        "builtin.travel"
+      ],
+      "durationMs": 29870,
+      "gainDb": 0.1,
+      "license": "CC0-1.0",
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=AMB+Outside+1",
+      "sourceHash": "c3ddd0d3afa9e20605673d8639ef79536f1b96a68da8714aa9f0a146cc010d2a"
+    },
+    {
+      "id": "builtin.amb.forest",
+      "file": "ambience/forest.ogg",
+      "title": "Forest morning / ป่ายามเช้า",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.travel",
+        "builtin.rest"
+      ],
+      "durationMs": 63240,
+      "gainDb": 7.4,
+      "license": "CC0-1.0",
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=AMB+Morning+Sounds",
+      "sourceHash": "f49f9470038fcbd75742ca88a9914de0e7fe515340cfddaf3a7614e42678b4a7"
+    },
+    {
       "id": "builtin.amb.rain",
       "file": "ambience/rain.ogg",
       "title": "Rain / ฝนตก",
@@ -134,11 +205,12 @@
         "builtin.rest",
         "builtin.mystery"
       ],
-      "durationMs": 60010,
-      "gainDb": 2.8,
+      "durationMs": 61600,
+      "gainDb": 2.5,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Rain+in+the+Gutter+Loop",
+      "sourceHash": "216f57eebace492b1d56226c13a728582735de7282c5cca43059cd3c960f083e"
     },
     {
       "id": "builtin.amb.wind",
@@ -149,42 +221,27 @@
         "builtin.travel",
         "builtin.boss"
       ],
-      "durationMs": 60010,
-      "gainDb": -2.9,
+      "durationMs": 5970,
+      "gainDb": 10.1,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=wind+whoosh+loop",
+      "sourceHash": "0cfdbd3f21ed449689a9024264edf267d0037a6495813a7010827672ec191dac"
     },
     {
-      "id": "builtin.amb.ocean",
-      "file": "ambience/ocean.ogg",
-      "title": "Ocean waves / คลื่นทะเล",
+      "id": "builtin.amb.river",
+      "file": "ambience/river.ogg",
+      "title": "River / ลำธาร",
       "kind": "ambience",
       "tabs": [
-        "builtin.travel",
-        "builtin.town"
+        "builtin.travel"
       ],
-      "durationMs": 60010,
-      "gainDb": -3.2,
+      "durationMs": 300050,
+      "gainDb": -4.7,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
-    },
-    {
-      "id": "builtin.amb.cave",
-      "file": "ambience/cave.ogg",
-      "title": "Dark cave / ถ้ำมืด",
-      "kind": "ambience",
-      "tabs": [
-        "builtin.dungeon",
-        "builtin.mystery",
-        "builtin.boss"
-      ],
-      "durationMs": 60010,
-      "gainDb": -0.2,
-      "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "RandomMind (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Sea+and+river+wave+sounds",
+      "sourceHash": "8c24607e41edd6f018ec3582a07e5a8dbc57347276339cb68440951a0fb4cfb1"
     },
     {
       "id": "builtin.amb.night",
@@ -193,113 +250,502 @@
       "kind": "ambience",
       "tabs": [
         "builtin.rest",
-        "builtin.mystery",
-        "builtin.travel"
+        "builtin.travel",
+        "builtin.mystery"
       ],
-      "durationMs": 60010,
-      "gainDb": 7.6,
+      "durationMs": 11460,
+      "gainDb": 9.5,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Crickets+Ambient+Noise",
+      "sourceHash": "5b5bd1f744087888c5623543c3ff80be9c2ce106093993e7c8a8492b0280b2c0"
     },
     {
-      "id": "builtin.amb.fire",
-      "file": "ambience/fire.ogg",
-      "title": "Campfire / กองไฟ",
+      "id": "builtin.amb.cave",
+      "file": "ambience/cave.ogg",
+      "title": "Dripping cave / ถ้ำน้ำหยด",
       "kind": "ambience",
       "tabs": [
-        "builtin.tavern",
-        "builtin.rest"
+        "builtin.dungeon",
+        "builtin.mystery"
       ],
-      "durationMs": 60010,
-      "gainDb": 0.3,
+      "durationMs": 20070,
+      "gainDb": 12,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Dripping+water+loop",
+      "sourceHash": "247c0ef181c8ba8d190a6194f6ea02d9defb23b70194c52c7f9187b5b7b1cc61"
+    },
+    {
+      "id": "builtin.amb.dungeon",
+      "file": "ambience/dungeon.ogg",
+      "title": "Dungeon / ดันเจี้ยน",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.dungeon",
+        "builtin.boss"
+      ],
+      "durationMs": 94320,
+      "gainDb": 9.7,
+      "license": "CC0-1.0",
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Loopable+Dungeon+Ambience",
+      "sourceHash": "df491823e4877371c34dbda4e9321cd83a4a14fa7573cee0ebca1ae423b70e6e"
+    },
+    {
+      "id": "builtin.amb.dark-1",
+      "file": "ambience/dark-1.ogg",
+      "title": "Dark drone 1 / มืดมน 1",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.mystery",
+        "builtin.dungeon",
+        "builtin.boss"
+      ],
+      "durationMs": 4630,
+      "gainDb": -2.4,
+      "license": "CC0-1.0",
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Dark+Ambiences",
+      "sourceHash": "f146214611eac77215e2a39a3694b58d6c633106bcb7cbb6ddf99929f5123825"
+    },
+    {
+      "id": "builtin.amb.dark-2",
+      "file": "ambience/dark-2.ogg",
+      "title": "Dark drone 2 / มืดมน 2",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.mystery"
+      ],
+      "durationMs": 1820,
+      "gainDb": 0.5,
+      "license": "CC0-1.0",
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Dark+Ambiences",
+      "sourceHash": "bbbb5860f4f0317c4bcff4280169352925387b0e8d79a2401a73f883ea5adf00"
+    },
+    {
+      "id": "builtin.amb.dark-3",
+      "file": "ambience/dark-3.ogg",
+      "title": "Dark drone 3 / มืดมน 3",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.mystery"
+      ],
+      "durationMs": 1690,
+      "gainDb": -5.9,
+      "license": "CC0-1.0",
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Dark+Ambiences",
+      "sourceHash": "3ecef5882b9398f8d5ec38bf7111c4cf4085e4a1f738017af8515611f3ac29e6"
+    },
+    {
+      "id": "builtin.amb.dark-4",
+      "file": "ambience/dark-4.ogg",
+      "title": "Dark drone 4 / มืดมน 4",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.mystery"
+      ],
+      "durationMs": 1400,
+      "gainDb": -4.7,
+      "license": "CC0-1.0",
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Dark+Ambiences",
+      "sourceHash": "85bb3e1aa1feb34392072981976bbf83908e39bbebcd07affbfbffe58c209b94"
+    },
+    {
+      "id": "builtin.amb.dark-5",
+      "file": "ambience/dark-5.ogg",
+      "title": "Dark drone 5 / มืดมน 5",
+      "kind": "ambience",
+      "tabs": [
+        "builtin.mystery",
+        "builtin.boss"
+      ],
+      "durationMs": 3440,
+      "gainDb": -5.8,
+      "license": "CC0-1.0",
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Dark+Ambiences",
+      "sourceHash": "ff6260b36d6d3d66001255c7de78d5909e8fe31fbdc98c3f03011624f80c4aa6"
     },
     {
       "id": "builtin.sfx.sword",
       "file": "sfx/sword.ogg",
-      "title": "Sword clash",
+      "title": "Sword slash",
       "kind": "sfx",
       "tabs": [],
-      "durationMs": 1410,
-      "gainDb": -3.4,
+      "durationMs": 290,
+      "gainDb": -0.4,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "caf7a7cb9b25cda4bd487c1d12d18b74a34bb18c816fd67277cf3c8d7ef32a3a"
     },
     {
-      "id": "builtin.sfx.hit",
-      "file": "sfx/hit.ogg",
-      "title": "Heavy hit",
+      "id": "builtin.sfx.sword-2",
+      "file": "sfx/sword-2.ogg",
+      "title": "Sword slash 2",
       "kind": "sfx",
       "tabs": [],
-      "durationMs": 810,
-      "gainDb": -0.5,
+      "durationMs": 310,
+      "gainDb": -0.7,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "c770afec8f62f14d3d082d5437c5cec28e2751d393df645ddd938eabc2588abd"
     },
     {
-      "id": "builtin.sfx.horn",
-      "file": "sfx/horn.ogg",
-      "title": "War horn",
+      "id": "builtin.sfx.steel-clash",
+      "file": "sfx/steel-clash.ogg",
+      "title": "Steel clash",
       "kind": "sfx",
       "tabs": [],
-      "durationMs": 3010,
-      "gainDb": -2.2,
+      "durationMs": 540,
+      "gainDb": 3.8,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "433d7adf123f9de425047f6dec3f7b4da510c0fd0208d4893a22be8bd22d9e34"
+    },
+    {
+      "id": "builtin.sfx.draw-dagger",
+      "file": "sfx/draw-dagger.ogg",
+      "title": "Draw dagger",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 330,
+      "gainDb": 12,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "sourceUrl": "https://kenney.nl/assets/rpg-audio",
+      "sourceHash": "276403e72c3b71c47bc24db3083970c23f8e5551ffa78f436f83483c56f3f0bb"
+    },
+    {
+      "id": "builtin.sfx.axe-chop",
+      "file": "sfx/axe-chop.ogg",
+      "title": "Axe chop",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 250,
+      "gainDb": -2,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "sourceUrl": "https://kenney.nl/assets/rpg-audio",
+      "sourceHash": "d00c2b3c9fff07e376145c8c8c45c90e5084ec192f6ce0387db233f7b86f1486"
+    },
+    {
+      "id": "builtin.sfx.chains",
+      "file": "sfx/chains.ogg",
+      "title": "Chains",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 500,
+      "gainDb": -5,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "d376caf0f61384b1d2e0b447f64f06be56d0ee0622ba70dd01cfdd78b3a10687"
     },
     {
       "id": "builtin.sfx.magic",
       "file": "sfx/magic.ogg",
-      "title": "Magic spell",
+      "title": "Spell cast",
       "kind": "sfx",
       "tabs": [],
-      "durationMs": 2250,
-      "gainDb": 5.1,
+      "durationMs": 640,
+      "gainDb": -2.1,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "09821a53c418c5eeeac4fa25bada9d245e822fed302eeeae9ae4151522a45ae5"
     },
     {
-      "id": "builtin.sfx.mystery",
-      "file": "sfx/mystery.ogg",
-      "title": "Mystery chime",
+      "id": "builtin.sfx.spell-2",
+      "file": "sfx/spell-2.ogg",
+      "title": "Spell cast 2",
       "kind": "sfx",
       "tabs": [],
-      "durationMs": 3410,
-      "gainDb": 4.7,
+      "durationMs": 550,
+      "gainDb": -1.2,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "bf9c48b76921e56aa266172d969a2c08215d6ce0ffae7c3584f23fa05d3f8bd4"
     },
     {
-      "id": "builtin.sfx.thunder",
-      "file": "sfx/thunder.ogg",
-      "title": "Thunder",
+      "id": "builtin.sfx.fire-spell",
+      "file": "sfx/fire-spell.ogg",
+      "title": "Fire spell",
       "kind": "sfx",
       "tabs": [],
-      "durationMs": 4510,
-      "gainDb": -6.5,
+      "durationMs": 1060,
+      "gainDb": 12,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "02fa3a2c6e79e868e546802f45127c5cdda69aba6d5a24ac997ea66f81a816cb"
     },
     {
-      "id": "builtin.sfx.bell",
-      "file": "sfx/bell.ogg",
-      "title": "Bell",
+      "id": "builtin.sfx.fireball",
+      "file": "sfx/fireball.ogg",
+      "title": "Fireball",
       "kind": "sfx",
       "tabs": [],
-      "durationMs": 3510,
-      "gainDb": -1.3,
+      "durationMs": 1930,
+      "gainDb": 12,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "2e4edee4ff8d7898198f1ab5213e086965e14a665cb947d53759505e28ddd3e4"
+    },
+    {
+      "id": "builtin.sfx.flame-burst",
+      "file": "sfx/flame-burst.ogg",
+      "title": "Flame burst",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 1210,
+      "gainDb": 12,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "18025b21a4ecb3b41acc0dccb0697a8930262109ea198ff8c5ef0853d3ed1cfa"
+    },
+    {
+      "id": "builtin.sfx.monster-roar",
+      "file": "sfx/monster-roar.ogg",
+      "title": "Monster roar",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 640,
+      "gainDb": -6.9,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-creature-sfx",
+      "sourceHash": "ca1b9198490f29037e6e6487dd6db6165ca8b2583a445c0edd6b9f474d2d1f5f"
+    },
+    {
+      "id": "builtin.sfx.big-roar",
+      "file": "sfx/big-roar.ogg",
+      "title": "Big roar",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 320,
+      "gainDb": 4.1,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-creature-sfx",
+      "sourceHash": "e9d44326860a1c3aba917684faccfd967a4fefa284d7df773e05ae890ec242e0"
+    },
+    {
+      "id": "builtin.sfx.troll",
+      "file": "sfx/troll.ogg",
+      "title": "Troll",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 570,
+      "gainDb": 0,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-creature-sfx",
+      "sourceHash": "d61a6ea6ab0263406de93002ee7378abac7b33486eafc04a91eeb625938e0df1"
+    },
+    {
+      "id": "builtin.sfx.wolf-howl",
+      "file": "sfx/wolf-howl.ogg",
+      "title": "Wolf howl",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 700,
+      "gainDb": -3.3,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-creature-sfx",
+      "sourceHash": "e63e29a219dfbe64724525600f36db7aab6017145650ffbc92763f87181c7825"
+    },
+    {
+      "id": "builtin.sfx.monster-growl",
+      "file": "sfx/monster-growl.ogg",
+      "title": "Monster growl",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 970,
+      "gainDb": -4.4,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-creature-sfx",
+      "sourceHash": "e8bb5c9d3d25172666c60ed302d354144b67e66170bdf039ec88f4b6b0cd879f"
+    },
+    {
+      "id": "builtin.sfx.creature-hurt",
+      "file": "sfx/creature-hurt.ogg",
+      "title": "Creature hurt",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 500,
+      "gainDb": 1.3,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-creature-sfx",
+      "sourceHash": "619f9f2b4bc6cb013b4a62d0ef515a11e4be3a73c9d78c7c12ec5669b166d2cd"
+    },
+    {
+      "id": "builtin.sfx.creature-dies",
+      "file": "sfx/creature-dies.ogg",
+      "title": "Creature dies",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 980,
+      "gainDb": -3.1,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-creature-sfx",
+      "sourceHash": "b34a816a401c5d80c77a61dabbedef7d1918a01320bbb67286c70f22db4acd43"
+    },
+    {
+      "id": "builtin.sfx.slime",
+      "file": "sfx/slime.ogg",
+      "title": "Slime",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 650,
+      "gainDb": 1.2,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-creature-sfx",
+      "sourceHash": "746d6ef073abfadd43fe184c50c6a2528350d4f566f2c0f54cd51ff0eb665118"
+    },
+    {
+      "id": "builtin.sfx.scream",
+      "file": "sfx/scream.ogg",
+      "title": "Scream",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 960,
+      "gainDb": -6.8,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-creature-sfx",
+      "sourceHash": "54da7bba4c4272b0b77dc3fe26a91d0a26d9280797fecb8197d716b47745eb85"
+    },
+    {
+      "id": "builtin.sfx.grunt",
+      "file": "sfx/grunt.ogg",
+      "title": "Grunt",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 880,
+      "gainDb": 0.7,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-creature-sfx",
+      "sourceHash": "73ee84f2bb3e1b371a72dd66a09f150c98c9000bcb735c3bdd7f607e59385206"
+    },
+    {
+      "id": "builtin.sfx.door-open",
+      "file": "sfx/door-open.ogg",
+      "title": "Door open",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 930,
+      "gainDb": -3.6,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "sourceUrl": "https://kenney.nl/assets/rpg-audio",
+      "sourceHash": "4ab93bab96522d8eb109ff96dc57cb6765deb02448fe14c10472084be5bb2a0b"
+    },
+    {
+      "id": "builtin.sfx.door-close",
+      "file": "sfx/door-close.ogg",
+      "title": "Door close",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 680,
+      "gainDb": -7.6,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "sourceUrl": "https://kenney.nl/assets/rpg-audio",
+      "sourceHash": "834d29c60a8a8bfb50b158cdb6b7dfa8f02812a408a1ee9703d038dfab0b1aeb"
+    },
+    {
+      "id": "builtin.sfx.creaky-door",
+      "file": "sfx/creaky-door.ogg",
+      "title": "Creaky door",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 610,
+      "gainDb": 1.3,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "sourceUrl": "https://kenney.nl/assets/rpg-audio",
+      "sourceHash": "8a346186fd297254248cab8e8117060a52a5cf2a84f603153a762108550ea95e"
+    },
+    {
+      "id": "builtin.sfx.lock",
+      "file": "sfx/lock.ogg",
+      "title": "Lock",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 400,
+      "gainDb": 5.8,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "e828ad2a936e34a0212f3309c5ac706c0ded412b9b383a87f10bcfa1d1445271"
+    },
+    {
+      "id": "builtin.sfx.footstep",
+      "file": "sfx/footstep.ogg",
+      "title": "Footstep",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 260,
+      "gainDb": 4,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "sourceUrl": "https://kenney.nl/assets/rpg-audio",
+      "sourceHash": "6fe61ef1fc3bcf0e253bf2eb64759db6cb69e2fe452f4d88cc597ecf78a3d601"
+    },
+    {
+      "id": "builtin.sfx.book-open",
+      "file": "sfx/book-open.ogg",
+      "title": "Book open",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 160,
+      "gainDb": 12,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "sourceUrl": "https://kenney.nl/assets/rpg-audio",
+      "sourceHash": "953390534377222bee89ac8cd9e60a58fdc037c71a4d7c18c43cd647c7f34ba8"
+    },
+    {
+      "id": "builtin.sfx.page-flip",
+      "file": "sfx/page-flip.ogg",
+      "title": "Page flip",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 710,
+      "gainDb": 3,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "sourceUrl": "https://kenney.nl/assets/rpg-audio",
+      "sourceHash": "fa81ac2fedc8c641661b87e349630a36c9800e795e0c800e029214efdbe26a7d"
+    },
+    {
+      "id": "builtin.sfx.cave-in",
+      "file": "sfx/cave-in.ogg",
+      "title": "Cave in",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 3970,
+      "gainDb": -1.1,
+      "license": "CC0-1.0",
+      "author": "OpenGameArt contributor",
+      "sourceUrl": "https://opengameart.org/art-search?keys=Cave+In",
+      "sourceHash": "345472d1ebf1517018463b9e314b9d99290881d587e543e7bb08219eb3a007b8"
     },
     {
       "id": "builtin.sfx.coins",
@@ -307,23 +753,77 @@
       "title": "Coins",
       "kind": "sfx",
       "tabs": [],
-      "durationMs": 910,
-      "gainDb": 0.4,
+      "durationMs": 800,
+      "gainDb": 3.2,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "Kenney",
+      "sourceUrl": "https://kenney.nl/assets/rpg-audio",
+      "sourceHash": "8a91f969e932df709df80ee124d86a51389eed9b67f22e5e716bc2bbf60d8dab"
     },
     {
-      "id": "builtin.sfx.heartbeat",
-      "file": "sfx/heartbeat.ogg",
-      "title": "Heartbeat",
+      "id": "builtin.sfx.coin-pouch",
+      "file": "sfx/coin-pouch.ogg",
+      "title": "Coin pouch",
       "kind": "sfx",
       "tabs": [],
-      "durationMs": 2610,
-      "gainDb": -4.5,
+      "durationMs": 400,
+      "gainDb": 6.6,
       "license": "CC0-1.0",
-      "author": "DND Music (generated)",
-      "sourceUrl": "https://github.com/GGEarth5632144/dnd-music"
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "4e701b281a4f88768beccbe87af4574d13ac5a4bc5cab6c522f0e79823d6e428"
+    },
+    {
+      "id": "builtin.sfx.gem",
+      "file": "sfx/gem.ogg",
+      "title": "Gem",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 250,
+      "gainDb": 5.5,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "8a5d2964febb0c69cc4df2ee5257d173f2cae6960d9534df0001dbf356f27028"
+    },
+    {
+      "id": "builtin.sfx.item-pickup",
+      "file": "sfx/item-pickup.ogg",
+      "title": "Item pickup",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 400,
+      "gainDb": 5.2,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "b1a884ddff3c77f1bb365c466fe6bff1507be82a910e10e56b6166dff0804387"
+    },
+    {
+      "id": "builtin.sfx.stone",
+      "file": "sfx/stone.ogg",
+      "title": "Stone",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 670,
+      "gainDb": 5.5,
+      "license": "CC0-1.0",
+      "author": "rubberduck (OpenGameArt)",
+      "sourceUrl": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "sourceHash": "d11ce95031c2c36ae2a00979620fa95a7a3f5c6d6f2ac86962ed292aa556be8d"
+    },
+    {
+      "id": "builtin.sfx.leather-bag",
+      "file": "sfx/leather-bag.ogg",
+      "title": "Leather bag",
+      "kind": "sfx",
+      "tabs": [],
+      "durationMs": 420,
+      "gainDb": 0.3,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "sourceUrl": "https://kenney.nl/assets/rpg-audio",
+      "sourceHash": "097e1d3b74949b0145fda0519d40b7e0773ab82ec4858727f95be830927e1a45"
     }
   ],
   "sfxPads": [
@@ -331,71 +831,291 @@
       "id": "builtin.sfx.sword.pad",
       "trackId": "builtin.sfx.sword",
       "label": {
-        "th": "ดาบกระทบ",
-        "en": "Sword clash"
+        "th": "ฟันดาบ",
+        "en": "Sword slash"
       },
       "category": "combat",
       "slot": 1
     },
     {
-      "id": "builtin.sfx.hit.pad",
-      "trackId": "builtin.sfx.hit",
+      "id": "builtin.sfx.sword-2.pad",
+      "trackId": "builtin.sfx.sword-2",
       "label": {
-        "th": "ทุบหนัก",
-        "en": "Heavy hit"
+        "th": "ฟันดาบ 2",
+        "en": "Sword slash 2"
+      },
+      "category": "combat",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.steel-clash.pad",
+      "trackId": "builtin.sfx.steel-clash",
+      "label": {
+        "th": "ดาบกระทบ",
+        "en": "Steel clash"
       },
       "category": "combat",
       "slot": 2
     },
     {
-      "id": "builtin.sfx.horn.pad",
-      "trackId": "builtin.sfx.horn",
+      "id": "builtin.sfx.draw-dagger.pad",
+      "trackId": "builtin.sfx.draw-dagger",
       "label": {
-        "th": "แตรศึก",
-        "en": "War horn"
+        "th": "ชักมีด",
+        "en": "Draw dagger"
       },
       "category": "combat",
-      "slot": 3
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.axe-chop.pad",
+      "trackId": "builtin.sfx.axe-chop",
+      "label": {
+        "th": "ฟันขวาน",
+        "en": "Axe chop"
+      },
+      "category": "combat",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.chains.pad",
+      "trackId": "builtin.sfx.chains",
+      "label": {
+        "th": "โซ่",
+        "en": "Chains"
+      },
+      "category": "combat",
+      "slot": null
     },
     {
       "id": "builtin.sfx.magic.pad",
       "trackId": "builtin.sfx.magic",
       "label": {
         "th": "ร่ายเวท",
-        "en": "Magic spell"
+        "en": "Spell cast"
       },
       "category": "magic",
       "slot": 4
     },
     {
-      "id": "builtin.sfx.mystery.pad",
-      "trackId": "builtin.sfx.mystery",
+      "id": "builtin.sfx.spell-2.pad",
+      "trackId": "builtin.sfx.spell-2",
       "label": {
-        "th": "เสียงลึกลับ",
-        "en": "Mystery chime"
+        "th": "ร่ายเวท 2",
+        "en": "Spell cast 2"
       },
       "category": "magic",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.fire-spell.pad",
+      "trackId": "builtin.sfx.fire-spell",
+      "label": {
+        "th": "เวทไฟ",
+        "en": "Fire spell"
+      },
+      "category": "magic",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.fireball.pad",
+      "trackId": "builtin.sfx.fireball",
+      "label": {
+        "th": "ลูกไฟ",
+        "en": "Fireball"
+      },
+      "category": "magic",
+      "slot": 3
+    },
+    {
+      "id": "builtin.sfx.flame-burst.pad",
+      "trackId": "builtin.sfx.flame-burst",
+      "label": {
+        "th": "ไฟระเบิด",
+        "en": "Flame burst"
+      },
+      "category": "magic",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.monster-roar.pad",
+      "trackId": "builtin.sfx.monster-roar",
+      "label": {
+        "th": "สัตว์ประหลาดคำราม",
+        "en": "Monster roar"
+      },
+      "category": "combat",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.big-roar.pad",
+      "trackId": "builtin.sfx.big-roar",
+      "label": {
+        "th": "คำรามใหญ่",
+        "en": "Big roar"
+      },
+      "category": "combat",
       "slot": 5
     },
     {
-      "id": "builtin.sfx.thunder.pad",
-      "trackId": "builtin.sfx.thunder",
+      "id": "builtin.sfx.troll.pad",
+      "trackId": "builtin.sfx.troll",
       "label": {
-        "th": "ฟ้าผ่า",
-        "en": "Thunder"
+        "th": "โทรลล์",
+        "en": "Troll"
+      },
+      "category": "combat",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.wolf-howl.pad",
+      "trackId": "builtin.sfx.wolf-howl",
+      "label": {
+        "th": "หมาป่าหอน",
+        "en": "Wolf howl"
       },
       "category": "nature",
       "slot": 6
     },
     {
-      "id": "builtin.sfx.bell.pad",
-      "trackId": "builtin.sfx.bell",
+      "id": "builtin.sfx.monster-growl.pad",
+      "trackId": "builtin.sfx.monster-growl",
       "label": {
-        "th": "ระฆัง",
-        "en": "Bell"
+        "th": "เสียงขู่",
+        "en": "Monster growl"
+      },
+      "category": "combat",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.creature-hurt.pad",
+      "trackId": "builtin.sfx.creature-hurt",
+      "label": {
+        "th": "มอนสเตอร์เจ็บ",
+        "en": "Creature hurt"
+      },
+      "category": "combat",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.creature-dies.pad",
+      "trackId": "builtin.sfx.creature-dies",
+      "label": {
+        "th": "มอนสเตอร์ตาย",
+        "en": "Creature dies"
+      },
+      "category": "combat",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.slime.pad",
+      "trackId": "builtin.sfx.slime",
+      "label": {
+        "th": "สไลม์",
+        "en": "Slime"
+      },
+      "category": "combat",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.scream.pad",
+      "trackId": "builtin.sfx.scream",
+      "label": {
+        "th": "กรีดร้อง",
+        "en": "Scream"
+      },
+      "category": "combat",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.grunt.pad",
+      "trackId": "builtin.sfx.grunt",
+      "label": {
+        "th": "ฮึดฮัด",
+        "en": "Grunt"
+      },
+      "category": "combat",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.door-open.pad",
+      "trackId": "builtin.sfx.door-open",
+      "label": {
+        "th": "เปิดประตู",
+        "en": "Door open"
+      },
+      "category": "town",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.door-close.pad",
+      "trackId": "builtin.sfx.door-close",
+      "label": {
+        "th": "ปิดประตู",
+        "en": "Door close"
+      },
+      "category": "town",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.creaky-door.pad",
+      "trackId": "builtin.sfx.creaky-door",
+      "label": {
+        "th": "ประตูเอี๊ยด",
+        "en": "Creaky door"
       },
       "category": "town",
       "slot": 7
+    },
+    {
+      "id": "builtin.sfx.lock.pad",
+      "trackId": "builtin.sfx.lock",
+      "label": {
+        "th": "กุญแจ",
+        "en": "Lock"
+      },
+      "category": "town",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.footstep.pad",
+      "trackId": "builtin.sfx.footstep",
+      "label": {
+        "th": "ฝีเท้า",
+        "en": "Footstep"
+      },
+      "category": "town",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.book-open.pad",
+      "trackId": "builtin.sfx.book-open",
+      "label": {
+        "th": "เปิดหนังสือ",
+        "en": "Book open"
+      },
+      "category": "town",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.page-flip.pad",
+      "trackId": "builtin.sfx.page-flip",
+      "label": {
+        "th": "พลิกหน้า",
+        "en": "Page flip"
+      },
+      "category": "town",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.cave-in.pad",
+      "trackId": "builtin.sfx.cave-in",
+      "label": {
+        "th": "ถ้ำถล่ม",
+        "en": "Cave in"
+      },
+      "category": "nature",
+      "slot": 9
     },
     {
       "id": "builtin.sfx.coins.pad",
@@ -408,14 +1128,54 @@
       "slot": 8
     },
     {
-      "id": "builtin.sfx.heartbeat.pad",
-      "trackId": "builtin.sfx.heartbeat",
+      "id": "builtin.sfx.coin-pouch.pad",
+      "trackId": "builtin.sfx.coin-pouch",
       "label": {
-        "th": "หัวใจเต้น",
-        "en": "Heartbeat"
+        "th": "ถุงเงิน",
+        "en": "Coin pouch"
       },
-      "category": "other",
-      "slot": 9
+      "category": "town",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.gem.pad",
+      "trackId": "builtin.sfx.gem",
+      "label": {
+        "th": "อัญมณี",
+        "en": "Gem"
+      },
+      "category": "town",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.item-pickup.pad",
+      "trackId": "builtin.sfx.item-pickup",
+      "label": {
+        "th": "เก็บของ",
+        "en": "Item pickup"
+      },
+      "category": "town",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.stone.pad",
+      "trackId": "builtin.sfx.stone",
+      "label": {
+        "th": "หิน",
+        "en": "Stone"
+      },
+      "category": "nature",
+      "slot": null
+    },
+    {
+      "id": "builtin.sfx.leather-bag.pad",
+      "trackId": "builtin.sfx.leather-bag",
+      "label": {
+        "th": "กระเป๋าหนัง",
+        "en": "Leather bag"
+      },
+      "category": "town",
+      "slot": null
     }
   ]
 }

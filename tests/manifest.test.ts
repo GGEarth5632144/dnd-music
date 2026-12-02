@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../src/main/logger', () => ({
@@ -6,7 +8,7 @@ vi.mock('../src/main/logger', () => ({
 }))
 
 import type { Library } from '../src/shared/types'
-import { applyManifest, resetTabFromManifest, type Manifest } from '../src/main/library/manifest'
+import { applyManifest, loadManifest, resetTabFromManifest, type Manifest } from '../src/main/library/manifest'
 
 function manifest(version: number, extraTrack = false): Manifest {
   const tracks: Manifest['tracks'] = [
@@ -81,11 +83,55 @@ describe('applyManifest', () => {
     expect(lib.tabs[0]!.trackIds).not.toContain('builtin.music.jig')
   })
 
+  it('copies the source hash so importing the original file is caught as a duplicate', () => {
+    const lib = empty()
+    const first = manifest(1)
+    first.tracks[0]!.sourceHash = 'abc'
+    applyManifest(lib, first)
+    expect(lib.tracks.find((t) => t.id === 'builtin.amb.fire')!.hash).toBe('abc')
+    const next = manifest(2)
+    next.tracks[0]!.sourceHash = 'def'
+    applyManifest(lib, next)
+    expect(lib.tracks.find((t) => t.id === 'builtin.amb.fire')!.hash).toBe('def')
+  })
+
   it('does not steal a quick slot the user already uses', () => {
     const lib = empty()
     lib.sfxPads.push({ id: 'user-pad', label: 'Mine', trackId: 'u', category: 'other', volume: 1, slot: 1, hidden: false })
     applyManifest(lib, manifest(1))
     expect(lib.sfxPads.find((p) => p.id === 'builtin.sfx.bell.pad')!.slot).toBeNull()
+  })
+})
+
+describe('shipped default pack', () => {
+  const dir = join(__dirname, '..', 'resources', 'default-library')
+  const shipped = loadManifest(dir)!
+
+  it('parses, and every file exists with a source hash', () => {
+    expect(shipped).not.toBeNull()
+    for (const t of shipped.tracks) {
+      expect(existsSync(join(dir, t.file)), t.file).toBe(true)
+      expect(t.sourceHash, t.id).toMatch(/^[0-9a-f]{64}$/)
+      expect(t.license).toBe('CC0-1.0')
+    }
+  })
+
+  it('gives every SFX a pad, with unique quick slots', () => {
+    const sfx = shipped.tracks.filter((t) => t.kind === 'sfx').map((t) => t.id)
+    expect(shipped.sfxPads.map((p) => p.trackId).sort()).toEqual([...sfx].sort())
+    const slots = shipped.sfxPads.map((p) => p.slot).filter((s) => s !== null)
+    expect(new Set(slots).size).toBe(slots.length)
+  })
+
+  it('upgrades a v2 library without losing user tabs, dropping the synthesized sounds', () => {
+    const lib = empty()
+    applyManifest(lib, manifest(2))
+    lib.tabs.push({ ...lib.tabs[0]!, id: 'user-tab', name: 'Mine', source: 'user', trackIds: ['u1'] })
+    applyManifest(lib, shipped)
+    expect(lib.tabs.some((t) => t.id === 'user-tab')).toBe(true)
+    expect(lib.tracks.some((t) => t.id === 'builtin.sfx.bell')).toBe(false)
+    const tavern = lib.tabs.find((t) => t.id === 'builtin.tavern')!
+    expect(tavern.trackIds).toContain('builtin.amb.tavern-crowd')
   })
 })
 
