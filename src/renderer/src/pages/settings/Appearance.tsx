@@ -124,6 +124,7 @@ export function AppearanceSection() {
           min={0.8}
           max={1.3}
           step={0.05}
+          scale={100}
           format={(v) => `${Math.round(v * 100)}%`}
           onChange={(scale) => set({ scale: Math.round(scale * 100) / 100 })}
         />

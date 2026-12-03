@@ -43,13 +43,16 @@ function setVolume(bus: Bus, value: number): void {
   void attempt(call('playback.setVolume', { bus, value }))
 }
 
-/** One bus fader: icon with the bus name as tooltip, then a thin Apple-style slider. */
+/**
+ * One bus fader: icon with the bus name as tooltip, then a thin Apple-style slider. The mouse wheel turns it
+ * anywhere over the row, and a little above and below it (an invisible zone), not only on the thin line.
+ */
 export function BusSlider({ bus, className }: { bus: Bus; className?: string }) {
   const { t } = useTranslation()
   const value = useStore((s) => s.app!.playback.volumes[bus])
   const BusIcon = BUS_ICONS[bus]
   return (
-    <div className={cn('flex items-center gap-2', className)}>
+    <div data-wheel-zone className={cn('relative flex items-center gap-2 before:absolute before:inset-x-0 before:-inset-y-[3px]', className)}>
       <Tooltip>
         <TooltipTrigger asChild>
           <BusIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -59,6 +62,7 @@ export function BusSlider({ bus, className }: { bus: Bus; className?: string }) 
         </TooltipContent>
       </Tooltip>
       <Slider
+        wheel
         aria-label={t(`player.${bus}`)}
         min={0}
         max={100}

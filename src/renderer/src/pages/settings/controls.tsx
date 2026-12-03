@@ -1,15 +1,96 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 import type { Icon } from '@phosphor-icons/react'
+import { Input } from '@renderer/components/ui/input'
 import { Slider } from '@renderer/components/ui/slider'
 import { Switch } from '@renderer/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@renderer/components/ui/toggle-group'
 import { Row } from '../../components/common'
 import { SlidingIndicator } from '../../lib/motion'
+import { snapToStep } from '../../lib/wheel-steps'
+
+function decimalsOf(value: number): number {
+  return (String(Number(value.toFixed(6))).split('.')[1] ?? '').length
+}
+
+/**
+ * The value beside a Settings slider, which can also be typed. It shows the formatted value ("100%", "1.5 s",
+ * "Off"); clicked, it shows the bare number to edit. Enter or leaving the field saves it (snapped to the slider's
+ * steps and range), Escape puts it back, and the arrow keys move it a step.
+ */
+function NumberField({
+  value,
+  min,
+  max,
+  step,
+  scale,
+  format,
+  label,
+  disabled,
+  onCommit
+}: {
+  value: number
+  min: number
+  max: number
+  step: number
+  scale: number
+  format: (value: number) => string
+  label?: string
+  disabled?: boolean
+  onCommit: (value: number) => void
+}) {
+  /** The text being typed; null while the field is not being edited. */
+  const [draft, setDraft] = useState<string | null>(null)
+  const cancelled = useRef(false)
+  const decimals = decimalsOf(step * scale)
+  const shown = (v: number): string => String(Number((v * scale).toFixed(decimals)))
+
+  const save = (): void => {
+    const text = draft
+    setDraft(null)
+    if (cancelled.current || text === null) {
+      cancelled.current = false
+      return
+    }
+    const typed = Number(text.replace(',', '.').replace(/[^\d.-]/g, ''))
+    if (text.trim() === '' || !Number.isFinite(typed)) return
+    onCommit(snapToStep(typed / scale, min, max, step))
+  }
+
+  return (
+    <Input
+      value={draft ?? format(value)}
+      disabled={disabled}
+      inputMode="decimal"
+      aria-label={label}
+      className="h-8 w-20 px-2.5 text-right text-[0.8125rem] tabular-nums"
+      onFocus={(e) => {
+        setDraft(shown(value))
+        const input = e.currentTarget
+        requestAnimationFrame(() => input.select())
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        else if (e.key === 'Escape') {
+          cancelled.current = true
+          e.currentTarget.blur()
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          const typed = Number((draft ?? '').replace(',', '.'))
+          const from = Number.isFinite(typed) ? typed / scale : value
+          setDraft(shown(snapToStep(from + (e.key === 'ArrowUp' ? step : -step), min, max, step)))
+        }
+      }}
+    />
+  )
+}
 
 /**
  * Slider row that only saves when the thumb is released (onValueCommit): dragging stays smooth and the
- * settings file is written once, not on every pixel.
+ * settings file is written once, not on every pixel. The value beside it can be typed too; `scale` turns the
+ * slider value into the number shown there (100 for a percentage).
  */
 export function SliderRow({
   label,
@@ -18,6 +99,7 @@ export function SliderRow({
   min,
   max,
   step,
+  scale = 1,
   format,
   disabled,
   onChange
@@ -28,12 +110,17 @@ export function SliderRow({
   min: number
   max: number
   step: number
+  scale?: number
   format: (value: number) => string
   disabled?: boolean
   onChange: (value: number) => void
 }) {
   const [local, setLocal] = useState(value)
   useEffect(() => setLocal(value), [value])
+  const commit = (v: number): void => {
+    setLocal(v)
+    if (v !== value) onChange(v)
+  }
   return (
     <Row label={label} hint={hint}>
       <Slider
@@ -44,9 +131,19 @@ export function SliderRow({
         disabled={disabled}
         value={[local]}
         onValueChange={([v]) => setLocal(v ?? value)}
-        onValueCommit={([v]) => v !== undefined && v !== value && onChange(v)}
+        onValueCommit={([v]) => v !== undefined && commit(v)}
       />
-      <span className={cn('w-16 text-right text-[0.8125rem] tabular-nums', disabled && 'opacity-50')}>{format(local)}</span>
+      <NumberField
+        value={local}
+        min={min}
+        max={max}
+        step={step}
+        scale={scale}
+        format={format}
+        label={typeof label === 'string' ? label : undefined}
+        disabled={disabled}
+        onCommit={commit}
+      />
     </Row>
   )
 }
