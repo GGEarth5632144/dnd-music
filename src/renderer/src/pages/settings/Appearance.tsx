@@ -102,7 +102,7 @@ export function AppearanceSection() {
                     className="size-7 min-w-0 rounded-full p-0 hover:bg-transparent data-[state=on]:bg-transparent"
                   >
                     <span
-                      className="flex size-5 items-center justify-center rounded-full text-white ring-offset-2 ring-offset-card transition-transform hover:scale-110 in-data-[state=on]:ring-2 in-data-[state=on]:ring-foreground/40"
+                      className="flex size-5 items-center justify-center rounded-full text-white ring-offset-2 ring-offset-card transition-transform hover:scale-110 in-aria-checked:ring-2 in-aria-checked:ring-foreground/40"
                       style={{ background: ACCENT_SWATCHES[accent] }}
                     >
                       {a.accent === accent && <CheckIcon weight="bold" className="size-3" />}

@@ -5,7 +5,8 @@ import { logger } from '../logger'
 import { BYTES_PER_SECOND, CHANNELS, FRAME_BYTES, SAMPLE_RATE } from './constants'
 import type { FrameSource } from './mix-core'
 
-export type SourceInput = { file: string } | { lavfi: string }
+/** `startMs` starts a file part-way through (seeking in a song). */
+export type SourceInput = { file: string; startMs?: number } | { lavfi: string }
 
 const HIGH_WATER = BYTES_PER_SECOND // pause ffmpeg when 1 s is buffered
 const LOW_WATER = BYTES_PER_SECOND / 2 // resume below 0.5 s
@@ -22,7 +23,9 @@ export function liveSourceCount(): number {
 }
 
 export function buildDecoderArgs(input: SourceInput, loop: boolean): string[] {
-  const inputArgs = 'file' in input ? ['-i', input.file] : ['-f', 'lavfi', '-i', input.lavfi]
+  const start = 'file' in input && input.startMs && input.startMs > 0 ? ['-ss', (input.startMs / 1000).toFixed(3)] : []
+  // -ss before -i seeks the input itself, so ffmpeg jumps there instead of decoding everything before it.
+  const inputArgs = 'file' in input ? [...start, '-i', input.file] : ['-f', 'lavfi', '-i', input.lavfi]
   return [
     '-hide_banner',
     '-loglevel',

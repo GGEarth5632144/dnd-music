@@ -72,6 +72,14 @@ export function resolveText(text: LocalizedText, lang: Language): string {
   return typeof text === 'string' ? text : text[lang]
 }
 
+/**
+ * The name the app shows. Built-in names are English in every language (the DM renames them if they want
+ * another), so the Thai half of a pair written by versions before 2.3 is no longer shown.
+ */
+export function displayName(text: LocalizedText): string {
+  return typeof text === 'string' ? text : text.en
+}
+
 /** Electron accelerator such as "CommandOrControl+Alt+P"; empty = not bound. */
 export const AcceleratorSchema = z
   .string()

@@ -14,7 +14,17 @@ import { attempt, useStore, type SidePanelView } from '../lib/store'
 import { Equalizer, IconButton } from './common'
 import { SfxBoard } from './SfxBoard'
 
-const CHIP = 'h-7 rounded-full px-3 text-xs text-muted-foreground data-[state=on]:bg-secondary data-[state=on]:text-foreground'
+/** Filter chip: the chosen one is tinted in the accent colour so it reads at a glance. */
+const CHIP = 'h-7 rounded-full px-3 text-xs text-muted-foreground data-[state=on]:bg-primary/20 data-[state=on]:font-medium data-[state=on]:text-primary data-[state=on]:ring-1 data-[state=on]:ring-primary/50'
+/**
+ * Segment of the SFX / Ambience switch: the open side is filled with the accent colour. It is styled on
+ * aria-checked as well, because the tooltip around the SFX segment replaces its data-state with its own.
+ */
+const SEGMENT = cn(
+  'h-7 gap-1.5 rounded-full px-3 text-xs text-muted-foreground',
+  'data-[state=on]:bg-primary data-[state=on]:font-medium data-[state=on]:text-primary-foreground data-[state=on]:shadow-sm',
+  'aria-checked:bg-primary aria-checked:font-medium aria-checked:text-primary-foreground aria-checked:shadow-sm'
+)
 
 function AmbiencePad({ track }: { track: Track }) {
   const active = useStore((s) => s.app!.playback.ambience.includes(track.id))
@@ -38,13 +48,22 @@ function AmbiencePad({ track }: { track: Track }) {
   )
 }
 
+/** How many sounds of that side are playing; shown on both sides of the switch, readable on or off. */
+function CountBadge({ count }: { count: number }) {
+  if (count <= 0) return null
+  return (
+    <span className="flex size-4 items-center justify-center rounded-full bg-primary text-[0.625rem] font-semibold text-primary-foreground tabular-nums in-aria-checked:bg-primary-foreground in-aria-checked:text-primary in-data-[state=on]:bg-primary-foreground in-data-[state=on]:text-primary">
+      {count}
+    </span>
+  )
+}
+
 /**
  * Every ambience loop in the library as on/off pads, so the DM never scrolls past a long song list to reach
  * them. The chips narrow the board to the loops of one tab.
  */
 function AmbienceBoard({ columns, header }: { columns?: number | 'auto'; header: ReactNode }) {
   const { t } = useTranslation()
-  const lang = useStore((s) => s.app!.language)
   const tracks = useStore((s) => s.library!.tracks)
   const tabs = useStore((s) => s.library!.tabs)
   const playingCount = useStore((s) => s.app!.playback.ambience.length)
@@ -76,7 +95,7 @@ function AmbienceBoard({ columns, header }: { columns?: number | 'auto'; header:
             </ToggleGroupItem>
             {tabsWithLoops.map((tab) => (
               <ToggleGroupItem key={tab.id} value={tab.id} className={CHIP}>
-                {text(tab.name, lang)}
+                {text(tab.name)}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -120,6 +139,7 @@ export function SidePanel({ columns }: { columns?: number | 'auto' }) {
   const view = useStore((s) => s.sidePanel)
   const setView = useStore((s) => s.setSidePanel)
   const playingCount = useStore((s) => s.app!.playback.ambience.length)
+  const sfxCount = useStore((s) => s.app!.playback.sfx.length)
   const sfxModifier = useStore((s) => s.settings!.hotkeys.sfxModifier)
   const openDialog = useStore((s) => s.openDialog)
 
@@ -129,7 +149,8 @@ export function SidePanel({ columns }: { columns?: number | 'auto' }) {
       <ToggleGroup
         type="single"
         size="sm"
-        spacing={0}
+        // Spaced segments keep their own round ends, so the filled one is a whole pill.
+        spacing={0.5}
         value={view}
         onValueChange={(v) => v && setView(v as SidePanelView)}
         aria-label={t('side.switch')}
@@ -137,21 +158,18 @@ export function SidePanel({ columns }: { columns?: number | 'auto' }) {
       >
         <Tooltip>
           <TooltipTrigger asChild>
-            <ToggleGroupItem value="sfx" data-testid="side-sfx" className={cn(CHIP, 'gap-1.5')} aria-label={t('side.sfx')}>
-              <LightningIcon weight="fill" className="text-primary" />
+            <ToggleGroupItem value="sfx" data-testid="side-sfx" className={SEGMENT} aria-label={t('side.sfx')}>
+              <LightningIcon weight="fill" className="text-primary in-aria-checked:text-current in-data-[state=on]:text-current" />
               <span className="hidden @[13rem]:inline">{t('side.sfx')}</span>
+              <CountBadge count={sfxCount} />
             </ToggleGroupItem>
           </TooltipTrigger>
           <TooltipContent className="max-w-64">{t('sfx.slotHintFor', { modifier: acceleratorKeys(sfxModifier).join('+') })}</TooltipContent>
         </Tooltip>
-        <ToggleGroupItem value="ambience" data-testid="side-ambience" className={cn(CHIP, 'gap-1.5')} aria-label={t('side.ambience')}>
-          <WavesIcon weight="fill" className="text-primary" />
+        <ToggleGroupItem value="ambience" data-testid="side-ambience" className={SEGMENT} aria-label={t('side.ambience')}>
+          <WavesIcon weight="fill" className="text-primary in-aria-checked:text-current in-data-[state=on]:text-current" />
           <span className="hidden @[13rem]:inline">{t('side.ambience')}</span>
-          {playingCount > 0 && (
-            <span className="flex size-4 items-center justify-center rounded-full bg-primary text-[0.625rem] font-semibold text-primary-foreground tabular-nums">
-              {playingCount}
-            </span>
-          )}
+          <CountBadge count={playingCount} />
         </ToggleGroupItem>
       </ToggleGroup>
       <IconButton

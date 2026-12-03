@@ -159,7 +159,7 @@ describe('resetTabFromManifest', () => {
     tab.trackIds = ['user-track']
     tab.removedBuiltin = ['builtin.amb.fire', 'builtin.music.jig']
     resetTabFromManifest(lib, manifest(1, true), 'builtin.tavern')
-    expect(tab.name).toEqual({ th: 'โรงเตี๊ยม', en: 'Tavern' })
+    expect(tab.name).toBe('Tavern') // built-in names are English only since 2.2.1
     expect(tab.hidden).toBe(false)
     expect(tab.trackIds).toEqual(['builtin.amb.fire', 'builtin.music.jig', 'user-track'])
     expect(tab.removedBuiltin).toEqual([])

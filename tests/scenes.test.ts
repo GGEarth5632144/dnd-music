@@ -209,6 +209,32 @@ describe('playing a scene', () => {
     expect(musicLayers()).toBe(1)
   })
 
+  it('seeks within the song, keeping the song and the pause', () => {
+    const inputs: unknown[] = []
+    playback.dispose()
+    playback = new PlaybackController(library, settings, (input) => {
+      inputs.push(input)
+      return new ConstantSource(0.1)
+    })
+    playback.playScene(library.createScene('Duel', { queue: ['m1'], then: 'sequential', tabId: battle }).id)
+    playback.pause()
+    playback.seek(30_000)
+    const state = playback.snapshot()
+    expect(state.music).toMatchObject({ trackId: 'm1', positionMs: 30_000, durationMs: 60_000 })
+    expect(state.paused).toBe(true)
+    expect(inputs.at(-1)).toMatchObject({ startMs: 30_000 })
+    expect(musicLayers()).toBe(1)
+    expect(playback.core.allLayers().find((l) => l.bus === 'music' && !l.stopping)?.held).toBe(true)
+  })
+
+  it('never seeks into the last second, and ignores a seek with nothing playing', () => {
+    playback.seek(5000)
+    expect(playback.snapshot().music).toBeNull()
+    playback.playScene(library.createScene('Duel', { queue: ['m1'], then: 'sequential', tabId: battle }).id)
+    playback.seek(10_000_000)
+    expect(playback.snapshot().music?.positionMs).toBe(59_000)
+  })
+
   it('plays its own songs first, then the rest of the playlist', () => {
     playback.playScene(library.createScene('Duel', { queue: ['m3', 'm2'], then: 'sequential', tabId: battle }).id)
     const state = playback.snapshot()

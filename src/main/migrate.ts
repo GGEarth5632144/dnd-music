@@ -75,6 +75,12 @@ export function migrateLibrary(raw: unknown): unknown {
       )
     }
   }
+  // Built-in names were Thai/English pairs before 2.3; the app now shows and keeps only the English one.
+  const english = (value: unknown): unknown =>
+    isObject(value) && typeof value.en === 'string' && value.en.trim() !== '' ? value.en : value
+  const named = (list: unknown, key: 'name' | 'label'): unknown =>
+    Array.isArray(list) ? list.map((item) => (isObject(item) && isObject(item[key]) ? { ...item, [key]: english(item[key]) } : item)) : list
+  data = { ...data, tabs: named(data.tabs, 'name'), sfxPads: named(data.sfxPads, 'label'), scenes: named(data.scenes, 'name') }
   return data
 }
 

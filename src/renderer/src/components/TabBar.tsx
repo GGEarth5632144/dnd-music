@@ -23,7 +23,6 @@ import { announceMove } from './MoveDialog'
 
 function SortableTab({ tab, selected, playing }: { tab: Tab; selected: boolean; playing: boolean }) {
   const [dropping, setDropping] = useState(false)
-  const lang = useStore((s) => s.app!.language)
   const paused = useStore((s) => s.app!.playback.paused)
   const showIcon = useStore((s) => s.settings!.layout.showTabIcons)
   const selectTab = useStore((s) => s.selectTab)
@@ -58,21 +57,22 @@ function SortableTab({ tab, selected, playing }: { tab: Tab; selected: boolean; 
         if (payload.fromTabId === tab.id) return
         const mode = e.ctrlKey ? 'copy' : 'move'
         void succeeded(call('tabs.moveTracks', { trackIds: payload.trackIds, fromTabId: payload.fromTabId, toTabId: tab.id, mode })).then(
-          (ok) => ok && announceMove(payload.trackIds.length, text(tab.name, lang), mode)
+          (ok) => ok && announceMove(payload.trackIds.length, text(tab.name), mode)
         )
       }}
       className={cn(
         'h-8 gap-2 rounded-full px-3.5 text-[0.8125rem] text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
-        selected && 'bg-secondary font-medium text-foreground shadow-xs hover:bg-secondary dark:hover:bg-secondary',
+        // The open tab is filled with the accent colour, so it is never in doubt which one is showing.
+        selected && 'bg-primary font-medium text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground dark:hover:bg-primary/90',
         dropping && 'bg-primary/15 text-primary ring-2 ring-primary',
         isDragging && 'z-10 opacity-80 shadow-lg',
         tab.hidden && 'opacity-50'
       )}
     >
       {showIcon && <TabIcon weight={selected ? 'fill' : undefined} />}
-      <span>{text(tab.name, lang)}</span>
+      <span>{text(tab.name)}</span>
       {tab.hidden && <EyeSlashIcon className="size-3.5" />}
-      {playing && <Equalizer paused={paused} className="ml-0.5" />}
+      {playing && <Equalizer paused={paused} className={cn('ml-0.5', selected && 'text-current')} />}
     </Button>
   )
 }

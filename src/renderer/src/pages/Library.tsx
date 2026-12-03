@@ -36,7 +36,6 @@ import { confirmDeleteTrack } from '../components/TrackRow'
 export function LibraryPage() {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
-  const lang = useStore((s) => s.app!.language)
   const previewTrackId = useStore((s) => s.previewTrackId)
   const showTags = useStore((s) => s.settings!.layout.showTags)
   const openDialog = useStore((s) => s.openDialog)
@@ -49,10 +48,10 @@ export function LibraryPage() {
   const tabsByTrack = useMemo(() => {
     const map = new Map<string, string[]>()
     for (const tab of library.tabs) {
-      for (const id of tab.trackIds) map.set(id, [...(map.get(id) ?? []), text(tab.name, lang)])
+      for (const id of tab.trackIds) map.set(id, [...(map.get(id) ?? []), text(tab.name)])
     }
     return map
-  }, [library.tabs, lang])
+  }, [library.tabs])
 
   const q = query.trim().toLowerCase()
   const rows = library.tracks.filter(

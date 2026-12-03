@@ -21,7 +21,6 @@ export function announceMove(count: number, tabName: string, mode: 'move' | 'cop
 export function MoveDialog({ dialog, onClose }: { dialog: Extract<Dialog, { type: 'move' }>; onClose: () => void }) {
   const { t } = useTranslation()
   const tabs = useStore((s) => s.library!.tabs)
-  const lang = useStore((s) => s.app!.language)
   const [mode, setMode] = useState<'move' | 'copy'>('move')
   const [newName, setNewName] = useState('')
   const count = dialog.trackIds.length
@@ -70,7 +69,7 @@ export function MoveDialog({ dialog, onClose }: { dialog: Extract<Dialog, { type
             .filter((tab) => tab.id !== dialog.fromTabId)
             .map((tab) => {
               const TabIcon = tabIcon(tab.icon)
-              const name = text(tab.name, lang)
+              const name = text(tab.name)
               return (
                 <Button key={tab.id} variant="secondary" className="h-11 justify-start rounded-2xl" onClick={() => void moveTo(tab.id, name)}>
                   <TabIcon data-icon="inline-start" />

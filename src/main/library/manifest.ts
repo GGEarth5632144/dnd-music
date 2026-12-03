@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { PLAYBACK_MODES, QUICK_SLOTS, SFX_CATEGORIES, TRACK_KINDS, type Library, type Tab } from '@shared/types'
+import { displayName, PLAYBACK_MODES, QUICK_SLOTS, SFX_CATEGORIES, TRACK_KINDS, type Library, type Tab } from '@shared/types'
 import { logger } from '../logger'
 
 const Localized = z.object({ th: z.string(), en: z.string() })
@@ -127,7 +127,7 @@ export function applyManifest(library: Library, manifest: Manifest, now = Date.n
     if (!tab) {
       const created: Tab = {
         id: mt.id,
-        name: mt.name,
+        name: displayName(mt.name),
         icon: mt.icon,
         color: mt.color,
         source: 'builtin',
@@ -161,7 +161,7 @@ export function applyManifest(library: Library, manifest: Manifest, now = Date.n
     if (existingPads.has(mp.id) || !shippedTrackIds.has(mp.trackId)) continue
     const slot = mp.slot !== null && !usedSlots.has(mp.slot) ? mp.slot : null
     if (slot !== null) usedSlots.add(slot)
-    library.sfxPads.push({ id: mp.id, label: mp.label, trackId: mp.trackId, category: mp.category, volume: 1, slot, hidden: false })
+    library.sfxPads.push({ id: mp.id, label: displayName(mp.label), trackId: mp.trackId, category: mp.category, volume: 1, slot, hidden: false })
   }
 
   library.packVersion = manifest.version
@@ -175,7 +175,7 @@ export function resetTabFromManifest(library: Library, manifest: Manifest, tabId
   if (!mt || !tab) return false
   const members = builtinMembers(manifest, tabId)
   const userAdded = tab.trackIds.filter((id) => !id.startsWith('builtin.'))
-  tab.name = mt.name
+  tab.name = displayName(mt.name)
   tab.icon = mt.icon
   tab.color = mt.color
   tab.mode = mt.mode

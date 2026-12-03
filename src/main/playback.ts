@@ -21,6 +21,10 @@ import { logger } from './logger'
 import type { SettingsService } from './settings'
 
 const START_FADE_MS = 400
+/** A seek crossfades the song into itself this quickly: long enough to avoid a click, short enough to feel instant. */
+const SEEK_FADE_MS = 60
+/** A seek never lands closer than this to the end, so the song does not end the moment it is dragged there. */
+const SEEK_END_GUARD_MS = 1000
 const PANIC_FADE_MS = 1000
 const MAX_MUSIC_LAYERS = 3
 const POSITION_TICK_FRAMES = 25 // emit position updates every 500 ms
@@ -61,6 +65,8 @@ interface MusicSlot {
   layer: Layer
   trackId: string
   durationMs: number
+  /** Where in the song the layer started (after a seek); the layer itself counts from zero. */
+  offsetMs: number
   loop: boolean
   advancing: boolean
 }
@@ -129,7 +135,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       activeTabId: this.activeTabId,
       activeSceneId: this.activeSceneId,
       music: this.music
-        ? { trackId: this.music.trackId, positionMs: this.music.layer.positionMs, durationMs: this.music.durationMs }
+        ? { trackId: this.music.trackId, positionMs: this.music.offsetMs + this.music.layer.positionMs, durationMs: this.music.durationMs }
         : null,
       upNext: this.upNext(),
       ambience: [...this.ambience.keys()],
@@ -475,7 +481,22 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     }
   }
 
-  private startMusic(track: Track, crossfadeMs: number): void {
+  /**
+   * Jumps within the current song. The song restarts from that point under a very short crossfade, and a
+   * paused song stays paused at the new spot.
+   */
+  seek(positionMs: number): void {
+    const music = this.music
+    if (!music) return
+    const track = this.library.findTrack(music.trackId)
+    if (!track) return
+    const latest = Math.max(0, music.durationMs - SEEK_END_GUARD_MS)
+    const target = Math.round(Math.max(0, Math.min(positionMs, latest)))
+    this.startMusic(track, SEEK_FADE_MS, target)
+    if (this.userPaused) this.music?.layer.hold(0)
+  }
+
+  private startMusic(track: Track, crossfadeMs: number, startMs = 0): void {
     // Music never uses ffmpeg's hard loop: "loop one" re-queues the same track and crossfades into it,
     // so a piece with a real ending still loops without a gap or a jump.
     const loop = false
@@ -483,13 +504,13 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.fadeOutMusic(crossfadeMs)
     const layer = this.addLayer(
       'music',
-      { file: this.library.trackPath(track) },
+      { file: this.library.trackPath(track), startMs },
       loop,
       dbToGain(track.gainDb) * track.volume,
       hadMusic ? crossfadeMs : START_FADE_MS,
       track.id
     )
-    this.music = { layer, trackId: track.id, durationMs: track.durationMs, loop, advancing: false }
+    this.music = { layer, trackId: track.id, durationMs: track.durationMs, offsetMs: startMs, loop, advancing: false }
 
     // Rapid tab switching can stack fading layers; keep at most three music layers alive.
     const musicLayers = this.core.allLayers().filter((l) => l.bus === 'music')
@@ -624,7 +645,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     const music = this.music
     if (music && !music.loop && !music.advancing && music.durationMs > 0) {
       const crossfade = this.crossfadeFor(this.activeTabId)
-      const remaining = music.durationMs - music.layer.positionMs
+      const remaining = music.durationMs - (music.offsetMs + music.layer.positionMs)
       if (remaining <= crossfade + FRAME_MS * 2 && this.queue.length > 0) {
         music.advancing = true
         // Start the next track now so it overlaps the tail of the current one,

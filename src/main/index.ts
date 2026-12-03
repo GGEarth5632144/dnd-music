@@ -280,6 +280,7 @@ function run(): void {
       'playback.playTab': ({ tabId }) => playback.playTab(tabId),
       'playback.playScene': ({ sceneId }) => playback.playScene(sceneId),
       'playback.next': () => playback.next(),
+      'playback.seek': ({ positionMs }) => playback.seek(positionMs),
       'playback.stop': () => playback.stop(),
       'playback.pause': () => playback.pause(),
       'playback.resume': () => playback.resume(),
@@ -453,25 +454,31 @@ function run(): void {
 
     // Automated smoke test hook: DND_MUSIC_CAPTURE=<png path> renders the UI, saves a screenshot and exits.
     // DND_MUSIC_CAPTURE_CLICK=<data-testid> clicks one element first (for example to skip the setup wizard).
+    // <data-testid>@0.4 clicks at 40% of its width instead of the centre (a point on the song position bar).
     // DND_MUSIC_CAPTURE_SCROLL=<data-testid> scrolls one element into view just before the screenshot.
     // DND_MUSIC_CAPTURE_HITTEST=<data-testid,...> checks that a real click at each element's centre reaches it
     // (CAPTURE_CLICK sends events straight to the element, so it cannot see an overlay that swallows clicks).
     // The result is written next to the screenshot as <png>.hits.json.
     const capturePath = process.env.DND_MUSIC_CAPTURE
     if (capturePath) {
-      const clickIds = (process.env.DND_MUSIC_CAPTURE_CLICK ?? '')
+      const clicks = (process.env.DND_MUSIC_CAPTURE_CLICK ?? '')
         .split(',')
-        .map((id) => id.replace(/[^\w-]/g, ''))
-        .filter(Boolean)
+        .map((spec) => {
+          const [id = '', at] = spec.split('@')
+          const fraction = Number(at)
+          return { id: id.replace(/[^\w-]/g, ''), at: Number.isFinite(fraction) && at ? Math.min(1, Math.max(0, fraction)) : 0.5 }
+        })
+        .filter((c) => c.id)
       const importPath = process.env.DND_MUSIC_CAPTURE_IMPORT
       win.webContents.once('did-finish-load', () => {
-        if (importPath) setTimeout(() => send('import.open', { paths: [importPath] }), 1200 + clickIds.length * 400 + 300)
-        clickIds.forEach((id, i) => {
+        if (importPath) setTimeout(() => send('import.open', { paths: [importPath] }), 1200 + clicks.length * 400 + 300)
+        clicks.forEach(({ id, at }, i) => {
           setTimeout(() => {
             // Radix controls (tabs, menus, checkboxes) react to pointer/mouse down, not only to click.
             void win?.webContents.executeJavaScript(
               `(() => { const el = document.querySelector('[data-testid="${id}"]'); if (!el) return;` +
-                ` const o = { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true };` +
+                ` const r = el.getBoundingClientRect(); const clientX = r.left + r.width * ${at}; const clientY = r.top + r.height / 2;` +
+                ` const o = { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true, clientX, clientY };` +
                 ` el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));` +
                 ` el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o)); el.click() })()`
             )

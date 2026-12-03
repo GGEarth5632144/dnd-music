@@ -46,7 +46,6 @@ function Section({ title, count, children }: { title: string; count: number; chi
 export function TabPanel() {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
-  const lang = useStore((s) => s.app!.language)
   const selectedTabId = useStore((s) => s.selectedTabId)
   const search = useStore((s) => s.search)
   const setSearch = useStore((s) => s.setSearch)
@@ -102,7 +101,7 @@ export function TabPanel() {
             <TabIcon className="size-6" weight="fill" />
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl leading-tight font-semibold tracking-tight">{text(tab.name, lang)}</h1>
+            <h1 className="truncate text-2xl leading-tight font-semibold tracking-tight">{text(tab.name)}</h1>
             <p className="text-[0.8125rem] text-muted-foreground">
               {t('tracks.count', { count: tracks.length })} · {t(`tabs.modes.${tab.mode}`)}
             </p>

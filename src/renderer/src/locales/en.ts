@@ -245,6 +245,7 @@ export const en = {
   },
   player: {
     nothing: 'Nothing playing',
+    seek: 'Song position',
     paused: 'Paused',
     master: 'Master',
     music: 'Music',

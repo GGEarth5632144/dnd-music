@@ -17,7 +17,6 @@ import { VoiceControl } from './VoiceControl'
 export function CompactConsole() {
   const { t } = useTranslation()
   const tabs = useStore((s) => s.library!.tabs)
-  const lang = useStore((s) => s.app!.language)
   const { activeTabId, paused } = useStore((s) => s.app!.playback)
   const alwaysOnTop = useStore((s) => s.settings!.alwaysOnTop)
   const showScenes = useStore((s) => s.settings!.layout.showScenes)
@@ -55,7 +54,7 @@ export function CompactConsole() {
                   className="justify-start gap-2 rounded-xl px-2.5 text-xs"
                 >
                   <TabIcon weight={active ? 'fill' : undefined} />
-                  <span className="truncate">{text(tab.name, lang)}</span>
+                  <span className="truncate">{text(tab.name)}</span>
                   {active && <Equalizer paused={paused} className="ml-auto text-current" />}
                 </Button>
               )

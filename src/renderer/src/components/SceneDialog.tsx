@@ -67,7 +67,6 @@ function TrackPicker({
 }) {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
-  const lang = useStore((s) => s.app!.language)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [tabFilter, setTabFilter] = useState('all')
@@ -117,7 +116,7 @@ function TrackPicker({
                 return (
                   <SelectItem key={tab.id} value={tab.id}>
                     <TabIcon />
-                    {text(tab.name, lang)}
+                    {text(tab.name)}
                     <span className="ml-auto pl-3 text-xs text-muted-foreground tabular-nums">{ids.size}</span>
                   </SelectItem>
                 )
@@ -284,13 +283,12 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
   const library = useStore((s) => s.library)!
   const settings = useStore((s) => s.settings)!
   const playback = useStore((s) => s.app!.playback)
-  const lang = useStore((s) => s.app!.language)
   const selectedTabId = useStore((s) => s.selectedTabId)
   const openDialog = useStore((s) => s.openDialog)
   const scene = sceneId ? library.scenes.find((s) => s.id === sceneId) : undefined
 
   const [initial] = useState<SceneDraft>(() => scene ?? draftFromPlayback(playback, library, selectedTabId))
-  const [name, setName] = useState(scene ? text(scene.name, lang) : '')
+  const [name, setName] = useState(scene ? text(scene.name) : '')
   const [icon, setIcon] = useState(initial.icon)
   const [keepMusic, setKeepMusic] = useState(initial.musicMode === 'keep')
   const [queue, setQueue] = useState<string[]>(initial.queue)
@@ -335,7 +333,7 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
     }
     // Built-in scenes have a Thai and an English name; only replace them when the DM renamed the scene.
     const saved = scene
-      ? await attempt(call('scenes.update', { id: scene.id, ...(trimmed !== text(scene.name, lang) ? { name: trimmed } : {}), ...fields }))
+      ? await attempt(call('scenes.update', { id: scene.id, ...(trimmed !== text(scene.name) ? { name: trimmed } : {}), ...fields }))
       : await attempt(call('scenes.create', { name: trimmed, ...fields }))
     // On failure the error toast shows and the dialog stays open, so the edits are not lost.
     if (saved) onClose()
@@ -358,7 +356,7 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
                   type: 'confirm',
                   danger: true,
                   confirmLabel: t('common.delete'),
-                  message: t('scenes.deleteConfirm', { name: text(scene.name, lang) }),
+                  message: t('scenes.deleteConfirm', { name: text(scene.name) }),
                   onConfirm: () => void attempt(call('scenes.delete', { id: scene.id }))
                 })
               }
@@ -462,7 +460,7 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
                       <SelectContent position="popper">
                         {tabsForSelect.map((x) => (
                           <SelectItem key={x.id} value={x.id}>
-                            {text(x.name, lang)}
+                            {text(x.name)}
                             <span className="text-xs text-muted-foreground">{t('scenes.songCount', { count: playableCount(library, x.id) })}</span>
                           </SelectItem>
                         ))}
@@ -516,7 +514,7 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
               return (
                 <span key={padId} className="flex h-8 items-center gap-1 rounded-full bg-secondary pr-1 pl-3 text-sm">
                   <DiceFiveIcon className="size-3.5 text-muted-foreground" />
-                  <span className="max-w-40 truncate">{pad ? text(pad.label, lang) : '?'}</span>
+                  <span className="max-w-40 truncate">{pad ? text(pad.label) : '?'}</span>
                   <IconButton
                     icon={XIcon}
                     size="icon-xs"
@@ -549,7 +547,7 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
                           className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-sm hover:bg-accent"
                           onClick={() => setRandomSfx({ ...randomSfx, padIds: [...randomSfx.padIds, pad.id] })}
                         >
-                          <span className="truncate">{text(pad.label, lang)}</span>
+                          <span className="truncate">{text(pad.label)}</span>
                         </button>
                       ))}
                     </div>

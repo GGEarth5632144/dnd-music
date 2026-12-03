@@ -34,14 +34,13 @@ function playScene(id: string): void {
 function SceneCard({ scene, compact }: { scene: Scene; compact?: boolean }) {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
-  const lang = useStore((s) => s.app!.language)
   const playback = useStore((s) => s.app!.playback)
   const openDialog = useStore((s) => s.openDialog)
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: scene.id })
   const active = playback.activeSceneId === scene.id
   const SceneIcon = tabIcon(scene.icon)
-  const name = text(scene.name, lang)
-  const summary = sceneSummary(scene, library, lang, t)
+  const name = text(scene.name)
+  const summary = sceneSummary(scene, library, t)
   const edit = (): void => openDialog({ type: 'scene', sceneId: scene.id })
   const image = sceneImageUrl(scene)
 

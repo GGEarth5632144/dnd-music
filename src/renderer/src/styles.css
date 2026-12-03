@@ -227,3 +227,26 @@
 .eq.paused span {
   animation-play-state: paused;
 }
+
+/* Song progress line: the played part is a sine wave that slides one wavelength per cycle while playing. */
+@keyframes seek-wave {
+  to {
+    transform: translateX(calc(-1 * var(--wave-len)));
+  }
+}
+.seek-wave {
+  animation: seek-wave 1.2s linear infinite;
+}
+.seek-wave.paused {
+  animation-play-state: paused;
+}
+/* Flattening on pause and rippling again on resume, around the line's middle. */
+.seek-wave-amp {
+  transform-origin: 0 8px;
+  transition: transform 0.4s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seek-wave {
+    animation: none;
+  }
+}

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { AppState, Language, LibraryView, Scene } from '@shared/types'
+import type { AppState, LibraryView, Scene } from '@shared/types'
 import { text } from './format'
 
 export type SceneMusicFields = Pick<Scene, 'musicMode' | 'queue' | 'then' | 'tabId'>
@@ -62,7 +62,7 @@ export interface SceneSummary {
  * What a scene does, short enough for its card. A playlist without songs yet (every built-in tab on a fresh
  * install) reads as a calm note, not a warning.
  */
-export function sceneSummary(scene: Scene, library: LibraryView, lang: Language, t: TFunction): SceneSummary {
+export function sceneSummary(scene: Scene, library: LibraryView, t: TFunction): SceneSummary {
   const parts: string[] = []
   if (scene.musicMode === 'keep') {
     parts.push(t('scenes.summary.keepMusic'))
@@ -71,7 +71,7 @@ export function sceneSummary(scene: Scene, library: LibraryView, lang: Language,
     if (first) parts.push(scene.queue.length > 1 ? `${first.title} +${scene.queue.length - 1}` : first.title)
     const tab = scene.tabId ? library.tabs.find((x) => x.id === scene.tabId) : undefined
     if (usesPlaylist(scene.then) && tab) {
-      const name = text(tab.name, lang)
+      const name = text(tab.name)
       parts.push(playableCount(library, tab.id) === 0 ? t('scenes.summary.noSongs', { name }) : name)
     } else if (scene.then === 'repeat' && first) {
       parts.push(t('scenes.summary.repeat'))

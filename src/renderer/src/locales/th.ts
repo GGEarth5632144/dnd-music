@@ -246,6 +246,7 @@ export const th: Translation<typeof en> = {
   },
   player: {
     nothing: 'ยังไม่มีเพลงเล่นอยู่',
+    seek: 'ตำแหน่งในเพลง',
     paused: 'พักอยู่',
     master: 'รวม',
     music: 'เพลง',

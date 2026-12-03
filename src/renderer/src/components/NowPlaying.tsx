@@ -1,3 +1,4 @@
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from 'cn'
 import {
@@ -19,7 +20,6 @@ import { BUSES, type Bus } from '@shared/types'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@renderer/components/ui/popover'
-import { Progress } from '@renderer/components/ui/progress'
 import { Slider } from '@renderer/components/ui/slider'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { call } from '../lib/api'
@@ -189,7 +189,7 @@ export function NowPlayingInfo() {
             </span>
           ) : (
             <>
-              {tab && <span className="truncate">{text(tab.name, app.language)}</span>}
+              {tab && <span className="truncate">{text(tab.name)}</span>}
               {paused && music && <span className="shrink-0">· {t('player.paused')}</span>}
             </>
           )}
@@ -218,14 +218,189 @@ export function NowPlayingInfo() {
   )
 }
 
+/** Wave shape of the played part of the progress line, in pixels. */
+const WAVE_LENGTH = 18
+const WAVE_AMPLITUDE = 2.5
+const WAVE_HEIGHT = 16
+/** Arrow keys move this far; Page Up / Page Down six times as far. */
+const KEY_STEP_MS = 5000
+
+/** Width of an element in pixels, kept current as it resizes. */
+function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+  const ref = useRef<T>(null)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry?.contentRect.width ?? 0)))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, width]
+}
+
+/** A sine wave one wavelength wider than the line on each side, so sliding it by a wavelength loops seamlessly. */
+function wavePath(width: number): string {
+  const mid = WAVE_HEIGHT / 2
+  const points: string[] = []
+  for (let x = -WAVE_LENGTH; x <= width + WAVE_LENGTH; x += 2) {
+    points.push(`${x},${(mid + WAVE_AMPLITUDE * Math.sin((2 * Math.PI * x) / WAVE_LENGTH)).toFixed(2)}`)
+  }
+  return `M${points.join('L')}`
+}
+
+/**
+ * Song position as a line: the played part ripples while the music plays and lies flat when paused; the rest is
+ * a plain line. Click or drag anywhere on it to jump in the song (arrow keys move 5 seconds).
+ */
 export function PlaybackProgress() {
+  const { t } = useTranslation()
   const music = useStore((s) => s.app!.playback.music)
-  const progress = music ? Math.min(100, (music.positionMs / Math.max(1, music.durationMs)) * 100) : 0
+  const paused = useStore((s) => s.app!.playback.paused)
+  const [ref, width] = useWidth<HTMLDivElement>()
+  const clipId = `seek-${useId().replace(/[^\w-]/g, '')}`
+  /** Where the pointer is while dragging (a ref for the handlers, state for drawing). */
+  const dragRef = useRef<number | null>(null)
+  const [dragMs, setDragMsState] = useState<number | null>(null)
+  const setDragMs = (ms: number | null): void => {
+    dragRef.current = ms
+    setDragMsState(ms)
+  }
+  /** Where a seek was sent, shown until the app reports the new position (so the line does not jump back). */
+  const [pendingMs, setPendingMs] = useState<number | null>(null)
+
+  const durationMs = music?.durationMs ?? 0
+  const liveMs = music?.positionMs ?? 0
+  const canSeek = music !== null && durationMs > 0
+
+  useEffect(() => {
+    if (pendingMs === null) return
+    if (Math.abs(liveMs - pendingMs) < 1500) {
+      setPendingMs(null)
+      return
+    }
+    const timer = setTimeout(() => setPendingMs(null), 2000)
+    return () => clearTimeout(timer)
+  }, [liveMs, pendingMs])
+  // A new song (or none) cancels whatever was being dragged.
+  useEffect(() => {
+    setDragMs(null)
+    setPendingMs(null)
+  }, [music?.trackId])
+
+  const shownMs = dragMs ?? pendingMs ?? liveMs
+  const ratio = durationMs > 0 ? Math.min(1, Math.max(0, shownMs / durationMs)) : 0
+  const x = ratio * width
+  const path = useMemo(() => wavePath(width), [width])
+  const rippling = music !== null && !paused
+
+  const msAt = (clientX: number): number => {
+    const rect = ref.current?.getBoundingClientRect()
+    if (!rect || rect.width <= 0) return 0
+    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * durationMs
+  }
+  const seek = (ms: number): void => {
+    const target = Math.min(Math.max(0, ms), durationMs)
+    setPendingMs(target)
+    void attempt(call('playback.seek', { positionMs: target }))
+  }
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>): void => {
+    if (!canSeek || e.button !== 0) return
+    try {
+      // Keeps the drag going when the pointer leaves the bar.
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // A pointer the browser no longer tracks: the click still seeks.
+    }
+    setDragMs(msAt(e.clientX))
+  }
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>): void => {
+    if (dragRef.current !== null) setDragMs(msAt(e.clientX))
+  }
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>): void => {
+    if (dragRef.current === null) return
+    seek(msAt(e.clientX))
+    setDragMs(null)
+  }
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if (!canSeek) return
+    const step = { ArrowLeft: -KEY_STEP_MS, ArrowDown: -KEY_STEP_MS, ArrowRight: KEY_STEP_MS, ArrowUp: KEY_STEP_MS, PageDown: -6 * KEY_STEP_MS, PageUp: 6 * KEY_STEP_MS }[e.key]
+    if (step === undefined && e.key !== 'Home') return
+    e.preventDefault()
+    seek(e.key === 'Home' ? 0 : shownMs + (step ?? 0))
+  }
+
   return (
     <div className="flex w-full items-center gap-2 text-[0.6875rem] text-muted-foreground tabular-nums">
-      <span className="w-9 text-right">{formatDuration(music?.positionMs ?? 0)}</span>
-      <Progress value={progress} className="h-1 flex-1" />
-      <span className="w-9">{formatDuration(music?.durationMs ?? 0)}</span>
+      <span className={cn('w-9 text-right', dragMs !== null && 'text-foreground')}>{formatDuration(shownMs)}</span>
+      <div
+        ref={ref}
+        role="slider"
+        tabIndex={canSeek ? 0 : -1}
+        aria-label={t('player.seek')}
+        aria-disabled={!canSeek}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(durationMs / 1000)}
+        aria-valuenow={Math.round(shownMs / 1000)}
+        aria-valuetext={`${formatDuration(shownMs)} / ${formatDuration(durationMs)}`}
+        data-testid="seek-bar"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => setDragMs(null)}
+        onKeyDown={onKeyDown}
+        className={cn(
+          'group/seek relative h-4 flex-1 touch-none rounded-full outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/50',
+          canSeek ? 'cursor-pointer' : 'cursor-default'
+        )}
+      >
+        {width > 0 && (
+          <svg width={width} height={WAVE_HEIGHT} className="absolute inset-0 overflow-visible" aria-hidden>
+            <defs>
+              <clipPath id={clipId}>
+                <rect x={0} y={-4} width={x} height={WAVE_HEIGHT + 8} />
+              </clipPath>
+            </defs>
+            {/* The part still to play. */}
+            <line
+              x1={Math.min(width, x + 4)}
+              x2={width}
+              y1={WAVE_HEIGHT / 2}
+              y2={WAVE_HEIGHT / 2}
+              className="stroke-foreground/15"
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+            {/* The played part: flattens (scaleY 0) when paused, slides one wavelength per cycle while playing. */}
+            <g clipPath={`url(#${clipId})`}>
+              <g className="seek-wave-amp" style={{ transform: `scaleY(${rippling ? 1 : 0})` }}>
+                <path
+                  d={path}
+                  className={cn('seek-wave fill-none stroke-primary', !rippling && 'paused')}
+                  style={{ ['--wave-len' as string]: `${WAVE_LENGTH}px` }}
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+            </g>
+            {canSeek && (
+              <rect
+                x={x - 2}
+                y={1}
+                width={4}
+                height={WAVE_HEIGHT - 2}
+                rx={2}
+                className={cn(
+                  'fill-foreground transition-opacity',
+                  dragMs !== null ? 'opacity-100' : 'opacity-70 group-hover/seek:opacity-100 group-focus-visible/seek:opacity-100'
+                )}
+              />
+            )}
+          </svg>
+        )}
+      </div>
+      <span className="w-9">{formatDuration(durationMs)}</span>
     </div>
   )
 }

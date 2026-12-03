@@ -17,7 +17,6 @@ import { IconButton } from './common'
 
 function Pad({ pad }: { pad: SfxPad }) {
   const { t } = useTranslation()
-  const lang = useStore((s) => s.app!.language)
   const active = useStore((s) => s.app!.playback.sfx.includes(pad.id))
   const openDialog = useStore((s) => s.openDialog)
   const edit = (): void => openDialog({ type: 'pad', padId: pad.id })
@@ -30,13 +29,21 @@ function Pad({ pad }: { pad: SfxPad }) {
             variant="secondary"
             onClick={() => void attempt(call('playback.triggerSfx', { padId: pad.id }))}
             className={cn(
-              'h-[var(--pad-h)] w-full flex-col items-start justify-between gap-1 rounded-2xl px-3 py-2.5 text-left whitespace-normal active:scale-[0.97]',
+              'relative h-[var(--pad-h)] w-full flex-col items-start justify-start rounded-2xl px-3 py-2.5 text-left whitespace-normal active:scale-[0.97]',
               active && 'bg-primary text-primary-foreground hover:bg-primary/90'
             )}
           >
-            <span className="line-clamp-2 pr-5 text-[0.8125rem] leading-tight font-medium">{text(pad.label, lang)}</span>
+            <span className="line-clamp-2 pr-5 text-[0.8125rem] leading-tight font-medium">{text(pad.label)}</span>
             {pad.slot !== null && (
-              <Kbd className={cn('h-4.5 min-w-4.5 text-[0.625rem]', active && 'bg-primary-foreground/20 text-primary-foreground')}>{pad.slot}</Kbd>
+              // In the corner, so a two-line name is never cut off.
+              <Kbd
+                className={cn(
+                  'absolute right-2 bottom-2 h-4.5 min-w-4.5 text-[0.625rem]',
+                  active && 'bg-primary-foreground/20 text-primary-foreground'
+                )}
+              >
+                {pad.slot}
+              </Kbd>
             )}
           </Button>
           <IconButton
@@ -114,7 +121,7 @@ export function SfxBoard({ columns, header }: { columns?: number | 'auto'; heade
               <ToggleGroupItem
                 key={c}
                 value={c}
-                className="h-7 rounded-full px-3 text-xs text-muted-foreground data-[state=on]:bg-secondary data-[state=on]:text-foreground"
+                className="h-7 rounded-full px-3 text-xs text-muted-foreground data-[state=on]:bg-primary/20 data-[state=on]:font-medium data-[state=on]:text-primary data-[state=on]:ring-1 data-[state=on]:ring-primary/50"
               >
                 {t(`sfx.categories.${c}`)}
               </ToggleGroupItem>

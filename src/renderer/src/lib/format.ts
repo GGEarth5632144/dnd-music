@@ -1,4 +1,4 @@
-import { resolveText, type Language, type LocalizedText } from '@shared/types'
+import { displayName, type LocalizedText } from '@shared/types'
 
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return '0:00'
@@ -21,8 +21,9 @@ export function formatBytes(bytes: number | null): string {
   return `${value >= 100 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`
 }
 
-export function text(value: LocalizedText, lang: Language): string {
-  return resolveText(value, lang)
+/** A tab, pad or scene name as shown: user names as typed, built-in names in English. */
+export function text(value: LocalizedText): string {
+  return displayName(value)
 }
 
 /** "CommandOrControl+Alt+P" shown as ["Ctrl", "Alt", "P"]. */

@@ -10,49 +10,49 @@ type StarterScene = Pick<Scene, 'id' | 'name' | 'icon'> & Partial<Omit<Scene, 'i
 export const STARTER_SCENES: StarterScene[] = [
   {
     id: 'builtin.scene.tavern',
-    name: { th: 'พักที่โรงเตี๊ยม', en: 'Tavern evening' },
+    name: 'Tavern evening',
     icon: 'beer',
     tabId: 'builtin.tavern',
     ambienceIds: ['builtin.amb.tavern-crowd', 'builtin.amb.fire']
   },
   {
     id: 'builtin.scene.road',
-    name: { th: 'เดินทางในป่า', en: 'Forest road' },
+    name: 'Forest road',
     icon: 'tree',
     tabId: 'builtin.travel',
     ambienceIds: ['builtin.amb.forest', 'builtin.amb.river']
   },
   {
     id: 'builtin.scene.dungeon',
-    name: { th: 'สำรวจดันเจี้ยน', en: 'Dungeon crawl' },
+    name: 'Dungeon crawl',
     icon: 'skull',
     tabId: 'builtin.dungeon',
     ambienceIds: ['builtin.amb.dungeon', 'builtin.amb.cave']
   },
   {
     id: 'builtin.scene.combat',
-    name: { th: 'ทอยลำดับต่อสู้', en: 'Roll initiative' },
+    name: 'Roll initiative',
     icon: 'swords',
     tabId: 'builtin.combat',
     keepAmbience: true
   },
   {
     id: 'builtin.scene.boss',
-    name: { th: 'บอสปรากฏตัว', en: 'The boss appears' },
+    name: 'The boss appears',
     icon: 'crown',
     tabId: 'builtin.boss',
     ambienceIds: ['builtin.amb.dark-1']
   },
   {
     id: 'builtin.scene.camp',
-    name: { th: 'ตั้งแคมป์กลางคืน', en: 'Night camp' },
+    name: 'Night camp',
     icon: 'tent',
     tabId: 'builtin.rest',
     ambienceIds: ['builtin.amb.fire', 'builtin.amb.night']
   },
   {
     id: 'builtin.scene.storm',
-    name: { th: 'พายุเข้า', en: 'Storm rolls in' },
+    name: 'Storm rolls in',
     icon: 'storm',
     musicMode: 'keep',
     ambienceIds: ['builtin.amb.rain', 'builtin.amb.wind']

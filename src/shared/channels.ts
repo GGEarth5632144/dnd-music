@@ -50,6 +50,7 @@ export const INVOKE_CHANNELS = [
   'playback.playTab',
   'playback.playScene',
   'playback.next',
+  'playback.seek',
   'playback.stop',
   'playback.pause',
   'playback.resume',

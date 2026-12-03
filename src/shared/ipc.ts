@@ -163,6 +163,7 @@ export const ipcSchemas = {
   'playback.playTab': z.object({ tabId: id }),
   'playback.playScene': z.object({ sceneId: id }),
   'playback.next': z.undefined(),
+  'playback.seek': z.object({ positionMs: z.number().finite().min(0) }),
   'playback.stop': z.undefined(),
   'playback.pause': z.undefined(),
   'playback.resume': z.undefined(),
@@ -251,6 +252,7 @@ export interface IpcOutputs {
   'playback.playTab': void
   'playback.playScene': void
   'playback.next': void
+  'playback.seek': void
   'playback.stop': void
   'playback.pause': void
   'playback.resume': void

@@ -94,3 +94,13 @@ describe('IPC contract', () => {
     expect(ipcSchemas['app.openExternal'].safeParse({ url: 'not a url' }).success).toBe(false)
   })
 })
+
+describe('decoder arguments', () => {
+  it('seeks the input itself when a song starts part-way', async () => {
+    const { buildDecoderArgs } = await import('../src/main/audio/ffmpeg-source')
+    const args = buildDecoderArgs({ file: 'song.mp3', startMs: 61_500 }, false)
+    expect(args.slice(args.indexOf('-ss'), args.indexOf('-ss') + 4)).toEqual(['-ss', '61.500', '-i', 'song.mp3'])
+    expect(buildDecoderArgs({ file: 'song.mp3' }, false)).not.toContain('-ss')
+    expect(buildDecoderArgs({ file: 'song.mp3', startMs: 0 }, true)).not.toContain('-ss')
+  })
+})

@@ -105,7 +105,6 @@ export function HotkeysSection() {
   const enabled = useStore((s) => s.settings!.globalHotkeys)
   const settings = useStore((s) => s.settings)!
   const scenes = useStore((s) => s.library!.scenes)
-  const lang = useStore((s) => s.app!.language)
   const h = settings.hotkeys
   const set = (patch: Partial<Hotkeys>): void => patchGroup('hotkeys', patch)
   const conflictsFor = (action: GlobalHotkeyAction): string[] => hotkeysInUse(settings, scenes, { action })
@@ -148,7 +147,7 @@ export function HotkeysSection() {
                 label={
                   <span className="flex items-center gap-2">
                     <SceneIcon className="size-4 text-muted-foreground" />
-                    {text(scene.name, lang)}
+                    {text(scene.name)}
                   </span>
                 }
                 className={cn(!enabled && 'opacity-50')}

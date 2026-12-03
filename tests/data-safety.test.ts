@@ -235,6 +235,20 @@ describe('damaged files', () => {
     expect(migrateLibrary(out)).toEqual(out)
   })
 
+  it('keeps only the English half of built-in Thai/English names', () => {
+    const raw = v201Library() as Record<string, unknown>
+    raw.tabs = [
+      { ...(raw.tabs as object[])[0], name: { th: 'เมือง', en: 'Town' } },
+      ...(raw.tabs as object[]).slice(1)
+    ]
+    raw.sfxPads = [{ id: 'p1', trackId: 'x', label: { th: 'ฟันดาบ', en: 'Sword slash' }, category: 'combat', volume: 1, slot: null, hidden: false }, { id: 'p2', trackId: 'x', label: 'ดาบของฉัน', category: 'combat', volume: 1, slot: null, hidden: false }]
+    const out = migrateLibrary(raw) as { tabs: { name: unknown }[]; sfxPads: { label: unknown }[]; scenes: { name: unknown }[] }
+    expect(out.tabs[0]!.name).toBe('Town')
+    expect(out.sfxPads.map((p) => p.label)).toEqual(['Sword slash', 'ดาบของฉัน'])
+    expect(out.scenes.every((s) => typeof s.name === 'string')).toBe(true)
+    expect(migrateLibrary(out)).toEqual(out)
+  })
+
   it('migrates scenes idempotently', () => {
     const once = migrateLibrary(v201Library())
     expect(migrateLibrary(once)).toEqual(once)

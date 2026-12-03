@@ -79,11 +79,10 @@ function ConfirmDialog({ dialog, onClose }: { dialog: Extract<DialogState, { typ
 function TabDialog({ tabId, onClose }: { tabId: string | null; onClose: () => void }) {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
-  const lang = useStore((s) => s.app!.language)
   const globalCrossfade = useStore((s) => s.settings!.crossfadeMs)
   const openDialog = useStore((s) => s.openDialog)
   const tab: Tab | undefined = tabId ? library.tabs.find((x) => x.id === tabId) : undefined
-  const [name, setName] = useState(tab ? text(tab.name, lang) : '')
+  const [name, setName] = useState(tab ? text(tab.name) : '')
   const [icon, setIcon] = useState(tab?.icon ?? 'music')
   const [crossfade, setCrossfade] = useState<number | null>(tab?.crossfadeMs ?? null)
   const [ambienceIds, setAmbienceIds] = useState<string[]>(tab?.ambienceIds ?? [])
@@ -100,7 +99,7 @@ function TabDialog({ tabId, onClose }: { tabId: string | null; onClose: () => vo
       const created = await attempt(call('tabs.create', { name: trimmed, icon, color }))
       if (created) useStore.getState().selectTab(created.id)
     } else {
-      const nameChanged = trimmed !== text(tab.name, lang)
+      const nameChanged = trimmed !== text(tab.name)
       await attempt(
         call('tabs.update', { id: tab.id, ...(nameChanged ? { name: trimmed } : {}), icon, crossfadeMs: crossfade, ambienceIds })
       )
@@ -125,7 +124,7 @@ function TabDialog({ tabId, onClose }: { tabId: string | null; onClose: () => vo
                     openDialog({
                       type: 'confirm',
                       confirmLabel: t('common.reset'),
-                      message: t('tabs.resetConfirm', { name: text(tab.name, lang) }),
+                      message: t('tabs.resetConfirm', { name: text(tab.name) }),
                       onConfirm: () => void attempt(call('tabs.reset', { id: tab.id }))
                     })
                   }
@@ -142,7 +141,7 @@ function TabDialog({ tabId, onClose }: { tabId: string | null; onClose: () => vo
                       type: 'confirm',
                       danger: true,
                       confirmLabel: t('common.delete'),
-                      message: t('tabs.deleteConfirm', { name: text(tab.name, lang) }),
+                      message: t('tabs.deleteConfirm', { name: text(tab.name) }),
                       onConfirm: () => void attempt(call('tabs.delete', { id: tab.id }))
                     })
                   }
@@ -252,7 +251,6 @@ function TabDialog({ tabId, onClose }: { tabId: string | null; onClose: () => vo
 function TrackDialog({ trackId, onClose }: { trackId: string; onClose: () => void }) {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
-  const lang = useStore((s) => s.app!.language)
   const track = library.tracks.find((x) => x.id === trackId)
   const initialTabs = library.tabs.filter((tab) => tab.trackIds.includes(trackId)).map((tab) => tab.id)
   const [title, setTitle] = useState(track?.title ?? '')
@@ -329,7 +327,7 @@ function TrackDialog({ trackId, onClose }: { trackId: string; onClose: () => voi
                     }
                   />
                   <FieldLabel htmlFor={`track-tab-${tab.id}`} className="min-w-0 truncate font-normal">
-                    {text(tab.name, lang)}
+                    {text(tab.name)}
                   </FieldLabel>
                 </Field>
               ))}
@@ -343,11 +341,10 @@ function TrackDialog({ trackId, onClose }: { trackId: string; onClose: () => voi
 
 function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
   const { t } = useTranslation()
-  const lang = useStore((s) => s.app!.language)
   const pad = useStore((s) => s.library!.sfxPads.find((p) => p.id === padId))
   const sfxModifier = useStore((s) => s.settings!.hotkeys.sfxModifier)
   const openDialog = useStore((s) => s.openDialog)
-  const [label, setLabel] = useState(pad ? text(pad.label, lang) : '')
+  const [label, setLabel] = useState(pad ? text(pad.label) : '')
   const [category, setCategory] = useState<SfxCategory>(pad?.category ?? 'other')
   const [slot, setSlot] = useState<number | null>(pad?.slot ?? null)
   const [volume, setVolume] = useState(pad?.volume ?? 1)
@@ -358,7 +355,7 @@ function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
     await attempt(
       call('sfx.updatePad', {
         id: pad.id,
-        ...(trimmed && trimmed !== text(pad.label, lang) ? { label: trimmed } : {}),
+        ...(trimmed && trimmed !== text(pad.label) ? { label: trimmed } : {}),
         category,
         slot,
         volume
@@ -381,7 +378,7 @@ function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
                 type: 'confirm',
                 danger: true,
                 confirmLabel: t('common.delete'),
-                message: t('sfx.deleteConfirm', { label: text(pad.label, lang) }),
+                message: t('sfx.deleteConfirm', { label: text(pad.label) }),
                 onConfirm: () => void attempt(call('sfx.deletePad', { id: pad.id }))
               })
             }

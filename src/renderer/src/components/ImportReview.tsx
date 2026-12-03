@@ -104,7 +104,6 @@ function ActionSelect({ placeholder, onPick, children, className }: { placeholde
 export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { type: 'import' }>; onClose: () => void }) {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
-  const lang = useStore((s) => s.app!.language)
   const progress = useStore((s) => s.importProgress)
   const [stage, setStage] = useState<Stage>(dialog.paths.length > 0 ? 'scanning' : 'pick')
   const [rows, setRows] = useState<Row[]>([])
@@ -225,7 +224,7 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
     <>
       {library.tabs.map((tab) => (
         <SelectItem key={tab.id} value={`e:${tab.id}`}>
-          {text(tab.name, lang)}
+          {text(tab.name)}
         </SelectItem>
       ))}
       {newTabNames.length > 0 && <SelectSeparator />}
