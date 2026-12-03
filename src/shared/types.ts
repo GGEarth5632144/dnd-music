@@ -146,7 +146,9 @@ export const SfxPadSchema = z.object({
   /** How many times one press plays it: 1 = once, 0 = again and again until it is pressed (or stopped) again. */
   repeat: z.number().int().min(0).max(MAX_PAD_REPEAT).default(1),
   /** Silence between repeats, in seconds. */
-  repeatGapSec: z.number().min(0).max(600).default(0)
+  repeatGapSec: z.number().min(0).max(600).default(0),
+  /** Shown under the board's "Favorites" chip as well as in its group (2.4+). */
+  favorite: z.boolean().default(false)
 })
 export type SfxPad = z.infer<typeof SfxPadSchema>
 
@@ -281,6 +283,13 @@ export const LayoutSchema = z.object({
 })
 export type Layout = z.infer<typeof LayoutSchema>
 
+/**
+ * The repeat button, as in Spotify: "off" = the queue plays once and the music stops; "all" = the playlist starts
+ * over; "one" = the current song plays again and again.
+ */
+export const REPEAT_MODES = ['off', 'all', 'one'] as const
+export type RepeatMode = (typeof REPEAT_MODES)[number]
+
 export const PlaybackSettingsSchema = z.object({
   /** Fade when pressing Stop. */
   stopFadeMs: z.number().int().min(0).max(10000).default(1500),
@@ -295,7 +304,9 @@ export const PlaybackSettingsSchema = z.object({
    */
   sfxPress: z.enum(['stop', 'overlap', 'restart']).default('stop'),
   /** Music and ambience are lowered by this many dB while a sound effect plays (0 = off). */
-  duckDb: z.number().min(-24).max(0).default(0)
+  duckDb: z.number().min(-24).max(0).default(0),
+  /** The repeat button; kept between sessions like Spotify does. Before 2.4 playlists always started over. */
+  repeat: z.enum(REPEAT_MODES).default('off')
 })
 export type PlaybackSettings = z.infer<typeof PlaybackSettingsSchema>
 
@@ -328,7 +339,7 @@ export const SettingsSchema = z.object({
   launchAtLogin: z.boolean().default(false),
   previewDeviceId: z.string().default('default'),
   volumes: VolumesSchema.default({ master: 0.8, music: 0.8, ambience: 0.6, sfx: 0.9 }),
-  compact: z.boolean().default(false),
+  // `compact` (a small one-column window) was removed in 2.4; an old settings file still holding it loads fine.
   alwaysOnTop: z.boolean().default(false),
   appearance: AppearanceSchema.prefault({}),
   layout: LayoutSchema.prefault({}),
@@ -429,8 +440,15 @@ export interface AppState {
     upNext: string[]
     /** Songs added with "Add to queue", in order; they play before the rest of the playlist. */
     queued: string[]
-    /** The current song plays again and again until this is turned off or another song is picked. */
-    repeatOne: boolean
+    /** The repeat button. */
+    repeat: RepeatMode
+    /**
+     * The rest of the playlist or scene after the current song, in the order it will play (a shuffle shows the
+     * order it was shuffled into). Songs added by hand are in `queued` and play before these.
+     */
+    upcoming: string[]
+    /** After `upcoming`, the playlist or scene starts over; false = the music stops there. */
+    contextLoops: boolean
     ambience: string[]
     sfx: string[]
     /** Pads repeating right now (pressing one again stops it). */

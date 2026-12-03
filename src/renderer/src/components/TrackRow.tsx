@@ -166,7 +166,7 @@ function SwipeAction({
  * Double-click plays, right-click opens the same menu as the "..." button, and rows can be dragged onto a tab chip.
  * Swipe a song right to add it to the queue, or left to favourite it (mouse, touch or touchpad).
  */
-export function TrackRow({ track, tab, index }: { track: Track; tab: Tab | null; index?: number }) {
+export function TrackRow({ track, tab }: { track: Track; tab: Tab | null }) {
   const { t } = useTranslation()
   const playback = useStore((s) => s.app!.playback)
   const previewing = useStore((s) => s.previewTrackId === track.id)
@@ -223,6 +223,7 @@ export function TrackRow({ track, tab, index }: { track: Track; tab: Tab | null;
               swipe.offset !== 0 && 'bg-card hover:bg-card'
             )}
           >
+            {/* A fixed slot: the play button (on hover) and the equalizer (while playing) appear in it without moving the title. */}
             <div className="relative flex size-8 shrink-0 items-center justify-center">
               {isAmbience ? (
                 isPlaying ? (
@@ -232,9 +233,11 @@ export function TrackRow({ track, tab, index }: { track: Track; tab: Tab | null;
                 )
               ) : (
                 <>
-                  <span className="text-[0.8125rem] text-muted-foreground tabular-nums group-hover/row:invisible">
-                    {isPlaying ? <Equalizer paused={playback.paused} /> : (index ?? '')}
-                  </span>
+                  {isPlaying && (
+                    <span className="flex group-hover/row:invisible">
+                      <Equalizer paused={playback.paused} />
+                    </span>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -249,7 +252,7 @@ export function TrackRow({ track, tab, index }: { track: Track; tab: Tab | null;
             </div>
 
             <div className="min-w-0 flex-1 py-1.5">
-              <div className={cn('flex items-center gap-1.5 truncate text-sm', isPlaying && 'font-medium text-primary')}>
+              <div className={cn('flex items-center gap-1.5 truncate text-sm', isPlaying && 'text-primary')}>
                 <span className="truncate">{track.title}</span>
                 {track.favorite && <HeartIcon weight="fill" aria-label={t('queue.favorites')} className="size-3.5 shrink-0 text-rose-500" />}
                 {isDefault && (

@@ -228,6 +228,81 @@
   animation-play-state: paused;
 }
 
+/*
+ * Tabs, chips and switches answer the pointer by rising toward it instead of showing a hover background: they
+ * lift, grow a little and cast a soft shadow under the label, and give way a little when pressed. The chosen one
+ * is already marked by the sliding highlight and stays put. Unlayered, so it wins over the utility classes.
+ */
+.pop {
+  isolation: isolate;
+  transition-property: translate, color, background-color, opacity;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/*
+ * The raised surface is a layer of its own with no text in it. Scaling text makes Chromium stretch a bitmap of it
+ * while it animates (blurry until it settles); this way the label only moves by whole pixels and stays sharp.
+ */
+.pop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--foreground) 9%, transparent);
+  box-shadow:
+    0 6px 14px -6px rgb(0 0 0 / 0.6),
+    inset 0 1px 0 color-mix(in oklab, var(--foreground) 8%, transparent);
+  opacity: 0;
+  scale: 0.82;
+  pointer-events: none;
+  transition:
+    opacity 180ms ease-out,
+    scale 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pop:not(:disabled, [data-disabled], [aria-checked='true'], [aria-selected='true'], [data-active='true']):hover {
+  translate: 0 -2px;
+}
+.pop:not(:disabled, [data-disabled], [aria-checked='true'], [aria-selected='true'], [data-active='true']):hover::before {
+  opacity: 1;
+  scale: 1;
+}
+.pop:not(:disabled, [data-disabled]):active {
+  translate: 0 0;
+  transition-duration: 80ms;
+}
+.pop:not(:disabled, [data-disabled], [aria-checked='true'], [aria-selected='true'], [data-active='true']):active::before {
+  scale: 0.94;
+  transition-duration: 80ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop:hover,
+  .pop:active {
+    translate: none !important;
+  }
+}
+[data-reduce-motion] .pop:hover,
+[data-reduce-motion] .pop:active {
+  translate: none !important;
+}
+
+/* Text too long for its line scrolls by: a short rest at the start, then one copy's length, looping. */
+@keyframes marquee {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(-1 * var(--marquee-distance)));
+  }
+}
+.marquee-track {
+  animation: marquee var(--marquee-duration) linear infinite;
+}
+.marquee-fade {
+  mask-image: linear-gradient(to right, transparent, #000 0.5rem, #000 calc(100% - 1.5rem), transparent);
+}
+
 /* Song progress line: the played part is a sine wave that slides one wavelength per cycle while playing. */
 @keyframes seek-wave {
   to {
@@ -259,7 +334,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .seek-wave,
-  .seek-thumb-rock {
+  .seek-thumb-rock,
+  .marquee-track {
     animation: none;
   }
 }

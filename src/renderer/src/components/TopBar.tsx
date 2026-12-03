@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from 'cn'
-import { ArrowsInSimpleIcon, BooksIcon, GearSixIcon, PushPinIcon, RobotIcon, SlidersHorizontalIcon, type Icon } from '@phosphor-icons/react'
+import { BooksIcon, GearSixIcon, PushPinIcon, RobotIcon, SlidersHorizontalIcon, type Icon } from '@phosphor-icons/react'
 import { Separator } from '@renderer/components/ui/separator'
 import { Tabs, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
 import { call } from '../lib/api'
@@ -19,7 +19,7 @@ const NAV: { view: View; icon: Icon }[] = [
 /** Width kept free on the right for the native minimise / maximise / close buttons (titleBarOverlay). */
 export const WINDOW_CONTROLS_SPACE = 'pr-[148px]'
 
-export async function setWindowMode(mode: { compact?: boolean; alwaysOnTop?: boolean }): Promise<void> {
+export async function setWindowMode(mode: { alwaysOnTop?: boolean }): Promise<void> {
   await attempt(call('app.setWindowMode', mode))
   await refreshSettings()
 }
@@ -78,7 +78,7 @@ export function TopBar() {
               value={v}
               data-testid={`nav-${v}`}
               // The sliding highlight behind the triggers marks the open page.
-              className="relative z-10 px-3.5 text-[0.8125rem] data-active:bg-transparent dark:data-active:border-transparent dark:data-active:bg-transparent"
+              className="pop relative z-10 px-3.5 text-[0.8125rem] hover:text-foreground data-active:bg-transparent dark:data-active:border-transparent dark:data-active:bg-transparent"
             >
               <NavIcon weight={view === v ? 'fill' : undefined} />
               {t(`nav.${v}`)}
@@ -96,7 +96,6 @@ export function TopBar() {
           active={alwaysOnTop}
           onClick={() => void setWindowMode({ alwaysOnTop: !alwaysOnTop })}
         />
-        <IconButton icon={ArrowsInSimpleIcon} size="icon-sm" label={t('player.compact')} onClick={() => void setWindowMode({ compact: true })} />
       </div>
     </header>
   )

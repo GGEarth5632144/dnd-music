@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import {
   GearSixIcon,
   ListNumbersIcon,
+  ListPlusIcon,
   MagnifyingGlassIcon,
   MusicNotesIcon,
   PlayIcon,
@@ -150,6 +151,13 @@ export function TabPanel() {
               })}
             </SelectContent>
           </Select>
+          <IconButton
+            icon={ListPlusIcon}
+            variant="secondary"
+            label={t('add.fromLibrary')}
+            data-testid="tab-add-from-library"
+            onClick={() => openDialog({ type: 'addItems', target: { kind: 'music', tabId: tab.id } })}
+          />
           <IconButton icon={UploadSimpleIcon} variant="secondary" label={t('common.import')} onClick={importHere} />
           <IconButton icon={GearSixIcon} variant="secondary" label={t('tabs.edit')} onClick={() => openDialog({ type: 'tab', tabId: tab.id })} />
         </div>
@@ -174,17 +182,21 @@ export function TabPanel() {
                 <EmptyTitle>{t('tabs.emptyMusic')}</EmptyTitle>
                 <EmptyDescription>{t('tabs.emptyHint')}</EmptyDescription>
               </EmptyHeader>
-              <EmptyContent>
+              <EmptyContent className="flex-row justify-center">
                 <Button onClick={importHere}>
                   <UploadSimpleIcon data-icon="inline-start" />
                   {t('common.import')}
+                </Button>
+                <Button variant="secondary" onClick={() => openDialog({ type: 'addItems', target: { kind: 'music', tabId: tab.id } })}>
+                  <ListPlusIcon data-icon="inline-start" />
+                  {t('add.chooseFromLibrary')}
                 </Button>
               </EmptyContent>
             </Empty>
           ) : (
             <Section title={t('tabs.music')} count={music.length}>
-              {music.map((track, i) => (
-                <TrackRow key={track.id} track={track} tab={tab} index={i + 1} />
+              {music.map((track) => (
+                <TrackRow key={track.id} track={track} tab={tab} />
               ))}
             </Section>
           )}

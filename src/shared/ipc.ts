@@ -14,6 +14,7 @@ import {
   PlaybackSettingsSchema,
   PLAYBACK_MODES,
   QUICK_SLOTS,
+  REPEAT_MODES,
   SCENE_MUSIC_MODES,
   SCENE_THEN,
   SceneVolumesSchema,
@@ -63,7 +64,7 @@ export const ipcSchemas = {
   'app.getState': z.undefined(),
   'app.openExternal': z.object({ url: z.url() }),
   'app.openFolder': z.object({ which: z.enum(['library', 'logs']) }),
-  'app.setWindowMode': z.object({ compact: z.boolean().optional(), alwaysOnTop: z.boolean().optional() }),
+  'app.setWindowMode': z.object({ alwaysOnTop: z.boolean().optional() }),
   'app.installUpdate': z.undefined(),
   'update.startupCheck': z.undefined(),
   'update.download': z.undefined(),
@@ -154,7 +155,8 @@ export const ipcSchemas = {
     volume: z.number().min(0).max(2).optional(),
     slot: z.number().int().min(1).max(QUICK_SLOTS).nullable().optional(),
     repeat: z.number().int().min(0).max(MAX_PAD_REPEAT).optional(),
-    repeatGapSec: z.number().min(0).max(600).optional()
+    repeatGapSec: z.number().min(0).max(600).optional(),
+    favorite: z.boolean().optional()
   }),
   'sfx.deletePad': z.object({ id }),
 
@@ -178,7 +180,11 @@ export const ipcSchemas = {
   'playback.seek': z.object({ positionMs: z.number().finite().min(0) }),
   'playback.addToQueue': z.object({ trackId: id }),
   'playback.removeFromQueue': z.object({ index: z.number().int().min(0) }),
-  'playback.setRepeatOne': z.object({ on: z.boolean() }),
+  'playback.clearQueue': z.undefined(),
+  'playback.moveInQueue': z.object({ from: z.number().int().min(0), to: z.number().int().min(0) }),
+  'playback.moveUpcoming': z.object({ from: z.number().int().min(0), to: z.number().int().min(0) }),
+  'playback.removeUpcoming': z.object({ index: z.number().int().min(0) }),
+  'playback.setRepeat': z.object({ mode: z.enum(REPEAT_MODES) }),
   'playback.playOnRepeat': z.object({ trackId: id, tabId: id.nullable() }),
   'playback.stopSfx': z.object({ padId: id }),
   'playback.stop': z.undefined(),
@@ -277,7 +283,11 @@ export interface IpcOutputs {
   'playback.seek': void
   'playback.addToQueue': void
   'playback.removeFromQueue': void
-  'playback.setRepeatOne': void
+  'playback.clearQueue': void
+  'playback.moveInQueue': void
+  'playback.moveUpcoming': void
+  'playback.removeUpcoming': void
+  'playback.setRepeat': void
   'playback.playOnRepeat': void
   'playback.stopSfx': void
   'playback.stop': void

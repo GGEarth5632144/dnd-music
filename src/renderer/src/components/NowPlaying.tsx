@@ -7,6 +7,7 @@ import {
   PauseIcon,
   PlayIcon,
   QueueIcon,
+  RepeatIcon,
   RepeatOnceIcon,
   SkipForwardIcon,
   SlidersHorizontalIcon,
@@ -18,7 +19,7 @@ import {
   XIcon,
   type Icon
 } from '@phosphor-icons/react'
-import { BUSES, type Bus } from '@shared/types'
+import { BUSES, type Bus, type RepeatMode } from '@shared/types'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@renderer/components/ui/popover'
@@ -27,8 +28,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { call } from '../lib/api'
 import { formatDuration, text } from '../lib/format'
 import { tabIcon } from '../lib/icons'
-import { attempt, useStore } from '../lib/store'
-import { Equalizer, IconButton } from './common'
+import { attempt, useAudible, useStore } from '../lib/store'
+import { Equalizer, IconButton, Marquee } from './common'
+import { QueueButton } from './QueuePanel'
 
 const BUS_ICONS: Record<Bus, Icon> = {
   master: SpeakerHighIcon,
@@ -104,13 +106,28 @@ export function MixerPopover() {
   )
 }
 
+/** The repeat button steps through off, the whole playlist, this song, like Spotify's. */
+const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: 'all', all: 'one', one: 'off' }
+
 export function Transport({ size = 'md' }: { size?: 'md' | 'lg' }) {
   const { t } = useTranslation()
   const playback = useStore((s) => s.app!.playback)
   const pauseKey = useStore((s) => s.settings!.hotkeys.pause)
+  const voiceStatus = useStore((s) => s.app!.voice.status)
   const big = size === 'lg'
   // With nothing playing there is nothing to pause: show a disabled Play instead of an active-looking Pause.
   const idle = !playback.music && playback.ambience.length === 0
+  // Not in a voice channel: nothing can be heard, so the button shows Play, and pressing it brings the bot in.
+  const waiting = !idle && voiceStatus !== 'connected'
+  const joining = voiceStatus === 'connecting' || voiceStatus === 'reconnecting'
+  const press = async (): Promise<void> => {
+    if (!waiting) {
+      await attempt(call(playback.paused ? 'playback.resume' : 'playback.pause'))
+      return
+    }
+    if (playback.paused) await attempt(call('playback.resume'))
+    await attempt(call('voice.joinMine'))
+  }
   return (
     <div className="flex items-center gap-1.5">
       {/* As wide as the repeat button on the other side, so Play stays centred over the song line. */}
@@ -124,14 +141,15 @@ export function Transport({ size = 'md' }: { size?: 'md' | 'lg' }) {
         onClick={() => void attempt(call('playback.stop'))}
       />
       <IconButton
-        icon={playback.paused || idle ? PlayIcon : PauseIcon}
+        icon={playback.paused || idle || waiting ? PlayIcon : PauseIcon}
         variant="default"
         weight="fill"
         size={big ? 'icon-lg' : 'icon'}
-        disabled={idle}
-        label={playback.paused ? t('common.resume') : t('common.pause')}
-        shortcut={pauseKey}
-        onClick={() => void attempt(call(playback.paused ? 'playback.resume' : 'playback.pause'))}
+        disabled={idle || joining}
+        data-testid="play-pause"
+        label={waiting ? t('player.joinAndPlay') : playback.paused ? t('common.resume') : t('common.pause')}
+        shortcut={waiting ? undefined : pauseKey}
+        onClick={() => void press()}
       />
       <IconButton
         icon={SkipForwardIcon}
@@ -142,15 +160,14 @@ export function Transport({ size = 'md' }: { size?: 'md' | 'lg' }) {
         onClick={() => void attempt(call('playback.next'))}
       />
       <IconButton
-        icon={RepeatOnceIcon}
+        icon={playback.repeat === 'one' ? RepeatOnceIcon : RepeatIcon}
         size={big ? 'icon' : 'icon-sm'}
-        weight={playback.repeatOne ? 'fill' : undefined}
-        label={t('queue.repeatOne')}
-        active={playback.repeatOne}
-        data-testid="repeat-one"
-        className={cn(playback.repeatOne && 'text-primary')}
-        disabled={!playback.music && !playback.repeatOne}
-        onClick={() => void attempt(call('playback.setRepeatOne', { on: !playback.repeatOne }))}
+        weight={playback.repeat === 'off' ? undefined : 'fill'}
+        label={t(`player.repeat.${playback.repeat}`)}
+        active={playback.repeat !== 'off'}
+        data-testid="repeat"
+        className={cn(playback.repeat !== 'off' && 'text-primary')}
+        onClick={() => void attempt(call('playback.setRepeat', { mode: NEXT_REPEAT[playback.repeat] }))}
       />
     </div>
   )
@@ -199,9 +216,9 @@ export function NowPlayingInfo() {
         </div>
         <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           {notInVoice ? (
-            <span className="flex items-center gap-1 truncate text-warning">
+            <span className="flex min-w-0 items-center gap-1 text-warning" data-testid="not-in-voice">
               <WarningIcon weight="fill" className="size-3.5 shrink-0" />
-              {t('player.notInVoiceWarning')}
+              <Marquee title={t('player.notInVoiceWarning')}>{t('player.notInVoiceWarning')}</Marquee>
             </span>
           ) : (
             <>
@@ -315,6 +332,7 @@ export function PlaybackProgress() {
   const { t } = useTranslation()
   const music = useStore((s) => s.app!.playback.music)
   const paused = useStore((s) => s.app!.playback.paused)
+  const audible = useAudible()
   const [ref, width] = useWidth<HTMLDivElement>()
   const clipId = `seek-${useId().replace(/[^\w-]/g, '')}`
   /** Where the pointer is while dragging (a ref for the handlers, state for drawing). */
@@ -350,7 +368,7 @@ export function PlaybackProgress() {
   const ratio = durationMs > 0 ? Math.min(1, Math.max(0, shownMs / durationMs)) : 0
   const x = ratio * width
   const path = useMemo(() => wavePath(width), [width])
-  const rippling = music !== null && !paused
+  const rippling = music !== null && !paused && audible
 
   const msAt = (clientX: number): number => {
     const rect = ref.current?.getBoundingClientRect()
@@ -437,11 +455,16 @@ export function PlaybackProgress() {
               strokeWidth={3}
               strokeLinecap="round"
             />
-            {/* The played part: flattens (scaleY 0) when paused, slides one wavelength per cycle while playing. */}
+            {/*
+              The played part: flattens when paused, slides one wavelength per cycle while playing. The stroke does
+              not scale with the wave (vector-effect), so a flattened wave is still a 3 px line; a scale of exactly 0
+              would hide it, and so would a flat stroke that scales with it.
+            */}
             <g clipPath={`url(#${clipId})`}>
-              <g className="seek-wave-amp" style={{ transform: `scaleY(${rippling ? 1 : 0})` }}>
+              <g className="seek-wave-amp" style={{ transform: `scaleY(${rippling ? 1 : 0.001})` }}>
                 <path
                   d={path}
+                  vectorEffect="non-scaling-stroke"
                   className={cn('seek-wave fill-none stroke-primary', !rippling && 'paused')}
                   style={{ ['--wave-len' as string]: `${WAVE_LENGTH}px` }}
                   strokeWidth={3}
@@ -484,11 +507,10 @@ function UpNext() {
                   queued && 'bg-primary/10 ring-1 ring-primary/25'
                 )}
               >
-                {queued ? (
-                  <QueueIcon className="size-3.5 shrink-0 text-primary" aria-label={t('queue.queued')} />
-                ) : (
-                  <span className="w-3 shrink-0 text-muted-foreground tabular-nums">{i + 1}</span>
-                )}
+                {/* Same width with or without the icon, so the titles line up. */}
+                <span className="flex size-3.5 shrink-0">
+                  {queued && <QueueIcon className="size-3.5 text-primary" aria-label={t('queue.queued')} />}
+                </span>
                 <span className="min-w-0 flex-1 truncate">{track?.title ?? '?'}</span>
                 {track && <span className="shrink-0 text-muted-foreground tabular-nums">{formatDuration(track.durationMs)}</span>}
                 {queued && (
@@ -543,6 +565,7 @@ export function NowPlaying({ size }: { size: number }) {
               <MixerPopover />
             </>
           )}
+          <QueueButton />
           <PanicButton />
         </div>
       </div>

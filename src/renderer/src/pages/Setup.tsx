@@ -5,11 +5,12 @@ import { ArrowSquareOutIcon, CheckCircleIcon, CheckIcon, SignInIcon, SpeakerHigh
 import type { BotInfo } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@renderer/components/ui/card'
-import { Field, FieldDescription, FieldLabel } from '@renderer/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@renderer/components/ui/field'
 import { Input } from '@renderer/components/ui/input'
 import { Spinner } from '@renderer/components/ui/spinner'
 import { call } from '../lib/api'
 import { attempt, updateSettings, useStore } from '../lib/store'
+import { useRequired } from '../lib/required'
 import { VoiceControl } from '../components/VoiceControl'
 import { Segmented } from './settings/controls'
 
@@ -46,8 +47,12 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const step1Items = t('setup.step1Items', { returnObjects: true }) as unknown as string[]
   const guildCount = app.bot.guilds.length
   const online = app.bot.status === 'online'
+  const tokenRequired = useRequired()
+  const inviteRequired = useRequired()
+  const tokenShort = token.trim().length < 50
 
   const saveToken = async (): Promise<void> => {
+    if (!tokenRequired.check(!tokenShort)) return
     setChecking(true)
     const info = await attempt(call('setup.saveToken', { token }))
     setChecking(false)
@@ -105,7 +110,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
             {step === 1 && (
               <>
                 <h2 className="text-lg font-semibold">{t('setup.step2Title')}</h2>
-                <Field>
+                <Field data-invalid={tokenRequired.mark(tokenShort)}>
                   <FieldLabel htmlFor="bot-token">{t('setup.tokenLabel')}</FieldLabel>
                   <Input
                     id="bot-token"
@@ -115,14 +120,18 @@ export function Setup({ onDone }: { onDone: () => void }) {
                     spellCheck={false}
                     placeholder={t('setup.tokenPlaceholder')}
                     value={token}
+                    aria-invalid={tokenRequired.mark(tokenShort)}
                     onChange={(e) => setToken(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && token.trim().length >= 50) void saveToken()
+                      if (e.key === 'Enter') void saveToken()
                     }}
                   />
+                  {tokenRequired.mark(tokenShort) && (
+                    <FieldError>{token.trim() ? t('required.tokenShort') : t('required.token')}</FieldError>
+                  )}
                   <FieldDescription>{t('setup.step2Intro')}</FieldDescription>
                 </Field>
-                <Button disabled={token.trim().length < 50 || checking} onClick={() => void saveToken()}>
+                <Button disabled={checking} onClick={() => void saveToken()}>
                   {checking && <Spinner data-icon="inline-start" />}
                   {checking ? t('setup.checking') : t('setup.check')}
                 </Button>
@@ -158,8 +167,13 @@ export function Setup({ onDone }: { onDone: () => void }) {
                     </>
                   ) : (
                     <>
-                      <Spinner className="text-muted-foreground" />
-                      <span className="text-muted-foreground">{t('setup.waitingInvite')}</span>
+                      <Spinner className={inviteRequired.mark(true) ? 'text-destructive' : 'text-muted-foreground'} />
+                      <span
+                        data-invalid={inviteRequired.mark(true)}
+                        className={inviteRequired.mark(true) ? 'font-medium text-destructive' : 'text-muted-foreground'}
+                      >
+                        {inviteRequired.mark(true) ? t('required.invite') : t('setup.waitingInvite')}
+                      </span>
                     </>
                   )}
                 </p>
@@ -204,7 +218,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
               )}
               {step === 0 && <Button onClick={() => setStep(1)}>{t('common.continue')}</Button>}
               {step === 2 && (
-                <Button disabled={guildCount === 0} onClick={() => setStep(3)}>
+                <Button onClick={() => inviteRequired.check(guildCount > 0) && setStep(3)}>
                   {t('common.continue')}
                 </Button>
               )}

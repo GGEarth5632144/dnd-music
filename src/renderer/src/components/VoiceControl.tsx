@@ -19,8 +19,8 @@ import { call } from '../lib/api'
 import { attempt, useStore } from '../lib/store'
 import { IconButton } from './common'
 
-/** Discord voice status and the join / leave controls. `compact` shows icons only. */
-export function VoiceControl({ compact = false }: { compact?: boolean }) {
+/** Discord voice status and the join / leave controls. */
+export function VoiceControl() {
   const { t } = useTranslation()
   const { bot, voice } = useStore((s) => s.app!)
 
@@ -28,7 +28,7 @@ export function VoiceControl({ compact = false }: { compact?: boolean }) {
     return (
       <Button size="sm" onClick={() => useStore.getState().setSetupOpen(true)}>
         <KeyIcon data-icon="inline-start" />
-        {compact ? null : t('setup.title')}
+        {t('setup.title')}
       </Button>
     )
   }
@@ -67,7 +67,7 @@ export function VoiceControl({ compact = false }: { compact?: boolean }) {
         <TooltipTrigger asChild>
           <Button size="sm" variant={bot.ownerVoice ? 'default' : 'secondary'} onClick={() => void attempt(call('voice.joinMine'))}>
             <SignInIcon data-icon="inline-start" />
-            {compact ? null : t('voice.joinMine')}
+            {t('voice.joinMine')}
           </Button>
         </TooltipTrigger>
         <TooltipContent className="max-w-64">{t('voice.hintJoin')}</TooltipContent>

@@ -26,6 +26,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { call } from '../lib/api'
 import { formatDuration, text } from '../lib/format'
 import { attempt, useStore, type Dialog } from '../lib/store'
+import { useRequired } from '../lib/required'
 import { codeText } from '../lib/toast'
 import { SpacerRow, useVirtualRows } from '../lib/virtual-rows'
 import { AppDialog } from './AppDialog'
@@ -113,6 +114,7 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
   const [bulkTag, setBulkTag] = useState('')
   const [extraTabNames, setExtraTabNames] = useState<string[]>([])
   const [result, setResult] = useState<ImportResult | null>(null)
+  const required = useRequired()
 
   /** Scans files and folders; `append` adds them to the list already under review instead of replacing it. */
   const scan = async (paths: string[], append = false): Promise<void> => {
@@ -246,11 +248,16 @@ export function ImportReview({ dialog, onClose }: { dialog: Extract<Dialog, { ty
   const footer =
     stage === 'review' ? (
       <>
-        <span className="mr-auto text-xs text-muted-foreground">{t('import.chosen', { count: chosen.length, total: rows.length })}</span>
+        <span
+          className={cn('mr-auto text-xs', required.mark(chosen.length === 0) ? 'font-medium text-destructive' : 'text-muted-foreground')}
+          data-invalid={required.mark(chosen.length === 0)}
+        >
+          {required.mark(chosen.length === 0) ? t('required.files') : t('import.chosen', { count: chosen.length, total: rows.length })}
+        </span>
         <Button variant="secondary" onClick={onClose}>
           {t('common.cancel')}
         </Button>
-        <Button disabled={chosen.length === 0} onClick={() => void startImport()}>
+        <Button onClick={() => (required.check(chosen.length > 0) ? void startImport() : undefined)}>
           {t('import.importCount', { count: chosen.length })}
         </Button>
       </>

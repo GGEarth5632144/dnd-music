@@ -141,7 +141,7 @@ export function LibraryPage() {
             <ToggleGroupItem
               key={k}
               value={k}
-              className="relative z-10 h-7 gap-1 rounded-full! px-3.5 text-xs text-muted-foreground transition-colors duration-300 data-[state=on]:bg-transparent data-[state=on]:text-foreground"
+              className="pop relative z-10 h-7 gap-1 rounded-full! px-3.5 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
             >
               {k === 'favorites' && <HeartIcon weight={kind === k ? 'fill' : undefined} className="text-rose-500" />}
               {k === 'all' ? t('tracks.all') : k === 'favorites' ? t('queue.favorites') : t(`tracks.kinds.${k}`)}

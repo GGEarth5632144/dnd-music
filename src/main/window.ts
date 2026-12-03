@@ -4,7 +4,6 @@ import type { Appearance, Language } from '@shared/types'
 import { logger } from './logger'
 
 const NORMAL = { width: 1280, height: 820, minWidth: 960, minHeight: 620 }
-const COMPACT = { width: 480, height: 720, minWidth: 420, minHeight: 520 }
 
 const EXTERNAL_HOSTS = ['discord.com', 'github.com', 'support.discord.com', 'opengameart.org', 'freesound.org', 'incompetech.com', 'creativecommons.org', 'ffmpeg.org']
 
@@ -52,11 +51,10 @@ export function applyTitleBar(win: BrowserWindow, appearance: Appearance): void 
   }
 }
 
-export function createMainWindow(compact: boolean, alwaysOnTop: boolean, appearance: Appearance): BrowserWindow {
-  const size = compact ? COMPACT : NORMAL
+export function createMainWindow(alwaysOnTop: boolean, appearance: Appearance): BrowserWindow {
   const colors = windowColors(appearance.theme)
   const win = new BrowserWindow({
-    ...size,
+    ...NORMAL,
     show: false,
     title: 'DND Music',
     backgroundColor: colors.background,
@@ -88,16 +86,7 @@ export function createMainWindow(compact: boolean, alwaysOnTop: boolean, appeara
   return win
 }
 
-export function applyWindowMode(win: BrowserWindow, compact: boolean, alwaysOnTop: boolean): void {
-  const size = compact ? COMPACT : NORMAL
-  win.setMinimumSize(size.minWidth, size.minHeight)
-  const [width, height] = win.getSize()
-  if (compact && ((width ?? 0) > COMPACT.width + 40 || (height ?? 0) > COMPACT.height + 200)) {
-    win.setSize(COMPACT.width, COMPACT.height, true)
-  } else if (!compact && ((width ?? 0) < NORMAL.minWidth || (height ?? 0) < NORMAL.minHeight)) {
-    win.setSize(NORMAL.width, NORMAL.height, true)
-    win.center()
-  }
+export function applyAlwaysOnTop(win: BrowserWindow, alwaysOnTop: boolean): void {
   win.setAlwaysOnTop(alwaysOnTop, 'floating')
 }
 

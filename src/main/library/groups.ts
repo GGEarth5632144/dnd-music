@@ -49,6 +49,34 @@ export function addToCategoryGroup(library: Library, pad: SfxPad): void {
     library.groups.push(group)
   }
   if (!group.itemIds.includes(pad.id)) group.itemIds.push(pad.id)
+  leaveOtherGroups(library, 'sfx', id, [pad.id])
+}
+
+/**
+ * Since 2.4 a sound is in at most one group of its board, like a song in a folder. A library from 2.3 could hold a
+ * sound in several (a loop used by two playlists became part of both groups); it stays in the first one, in the
+ * order the chips are shown. Returns whether anything changed.
+ */
+export function exclusiveGroups(library: Library): boolean {
+  const seen = { sfx: new Set<string>(), ambience: new Set<string>() }
+  let changed = false
+  library.groups = library.groups.map((g): BoardGroup => {
+    const taken = seen[g.kind]
+    const itemIds = g.itemIds.filter((id) => !taken.has(id))
+    for (const id of itemIds) taken.add(id)
+    if (itemIds.length === g.itemIds.length) return g
+    changed = true
+    return { ...g, itemIds }
+  })
+  return changed
+}
+
+/** Takes sounds out of every group of `kind` except `keepId`, so they can join that one. */
+export function leaveOtherGroups(library: Library, kind: BoardGroup['kind'], keepId: string, itemIds: string[]): void {
+  const moving = new Set(itemIds)
+  library.groups = library.groups.map((g): BoardGroup =>
+    g.kind !== kind || g.id === keepId || !g.itemIds.some((id) => moving.has(id)) ? g : { ...g, itemIds: g.itemIds.filter((id) => !moving.has(id)) }
+  )
 }
 
 /** Drops ids that no longer exist from every group (after a sound is deleted). */

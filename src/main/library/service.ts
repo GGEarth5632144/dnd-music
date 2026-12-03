@@ -27,7 +27,7 @@ import { logger } from '../logger'
 import { migrateLibrary, salvageLibrary } from '../migrate'
 import type { AppPaths } from '../paths'
 import { applyManifest, loadManifest, resetTabFromManifest, type Manifest } from './manifest'
-import { addToCategoryGroup, pruneGroups, seedGroups } from './groups'
+import { addToCategoryGroup, exclusiveGroups, leaveOtherGroups, pruneGroups, seedGroups } from './groups'
 import { emptyScene, sanitizeScene, seedStarterScenes } from './scenes'
 
 /**
@@ -115,6 +115,7 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
       dirty = true
     }
     if (seedGroups(this.data)) dirty = true
+    if (exclusiveGroups(this.data)) dirty = true
     // Starter scenes point at the default pack, so they are only added when the pack is there.
     if (this.manifest && seedStarterScenes(this.data)) dirty = true
     if (dirty) this.file.save(this.data)
@@ -384,7 +385,7 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
         break
       }
     }
-    const pad: SfxPad = { id: randomUUID(), label, trackId, category, volume: 1, slot, hidden: false, repeat: 1, repeatGapSec: 0 }
+    const pad: SfxPad = { id: randomUUID(), label, trackId, category, volume: 1, slot, hidden: false, repeat: 1, repeatGapSec: 0, favorite: false }
     this.data.sfxPads.push(pad)
     addToCategoryGroup(this.data, pad)
     this.changed()
@@ -393,9 +394,10 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
 
   updatePad(
     id: string,
-    patch: { label?: string; category?: SfxCategory; volume?: number; slot?: number | null; repeat?: number; repeatGapSec?: number }
+    patch: { label?: string; category?: SfxCategory; volume?: number; slot?: number | null; repeat?: number; repeatGapSec?: number; favorite?: boolean }
   ): SfxPad {
     const pad = this.getPad(id)
+    if (patch.favorite !== undefined) pad.favorite = patch.favorite
     if (patch.repeat !== undefined) pad.repeat = patch.repeat
     if (patch.repeatGapSec !== undefined) pad.repeatGapSec = patch.repeatGapSec
     if (patch.label !== undefined) pad.label = patch.label
@@ -439,8 +441,10 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
     return [...new Set(ids)].filter(ok)
   }
 
+  /** Sounds given here leave the group they were in: a sound is in one group at a time. */
   createGroup(kind: BoardKind, name: string, itemIds: string[] = []): BoardGroup {
     const group: BoardGroup = { id: randomUUID(), kind, name, itemIds: this.validItems(kind, itemIds) }
+    leaveOtherGroups(this.data, kind, group.id, group.itemIds)
     this.data.groups.push(group)
     this.changed()
     return group
@@ -466,10 +470,14 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
     this.changed()
   }
 
+  /** Added sounds move here from whatever group they were in. */
   setGroupItems(id: string, add: string[], remove: string[]): void {
     const group = this.getGroup(id)
     const removing = new Set(remove)
-    group.itemIds = [...new Set([...group.itemIds.filter((x) => !removing.has(x)), ...this.validItems(group.kind, add)])]
+    const adding = this.validItems(group.kind, add)
+    leaveOtherGroups(this.data, group.kind, group.id, adding)
+    const fresh = this.getGroup(id)
+    fresh.itemIds = [...new Set([...fresh.itemIds.filter((x) => !removing.has(x)), ...adding])]
     this.changed()
   }
 

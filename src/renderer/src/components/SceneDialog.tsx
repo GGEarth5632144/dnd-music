@@ -21,7 +21,7 @@ import {
 } from '@phosphor-icons/react'
 import { MAX_LIST_AMBIENCE, MAX_RANDOM_SFX, MAX_SCENE_SONGS, type Scene, type SceneThen, type TrackKind } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@renderer/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@renderer/components/ui/field'
 import { Input } from '@renderer/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@renderer/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@renderer/components/ui/select'
@@ -34,6 +34,7 @@ import { TAB_ICON_LIST, tabIcon } from '../lib/icons'
 import { togglePreview } from '../lib/preview'
 import { draftFromPlayback, playableCount, sceneImageUrl, usesPlaylist, type SceneDraft } from '../lib/scenes'
 import { attempt, useStore } from '../lib/store'
+import { useRequired } from '../lib/required'
 import { AppDialog } from './AppDialog'
 import { IconButton } from './common'
 import { HotkeyRecorder, hotkeysInUse } from './HotkeyRecorder'
@@ -155,7 +156,7 @@ function EmptySlot({ label, ...rest }: { label: string } & ComponentProps<'butto
   return (
     <button
       type="button"
-      className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-foreground/20 text-sm text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground focus-visible:border-primary focus-visible:outline-none"
+      className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-foreground/20 text-sm text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground focus-visible:border-primary focus-visible:outline-none aria-invalid:border-destructive aria-invalid:bg-destructive/10 aria-invalid:text-destructive"
       {...rest}
     >
       <PlusIcon className="size-4" />
@@ -218,7 +219,18 @@ function SortableSongSlot({ trackId, index, onRemove }: { trackId: string; index
   )
 }
 
-function SongSlots({ queue, onChange, preferTabId }: { queue: string[]; onChange: (queue: string[]) => void; preferTabId: string | null }) {
+function SongSlots({
+  queue,
+  onChange,
+  preferTabId,
+  invalid = false
+}: {
+  queue: string[]
+  onChange: (queue: string[]) => void
+  preferTabId: string | null
+  /** Save was pressed while "repeat these songs" has none: the first empty slot turns red. */
+  invalid?: boolean
+}) {
   const { t } = useTranslation()
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
   const empty = queue.length >= MAX_SCENE_SONGS ? 0 : Math.max(1, MIN_SONG_SLOTS - queue.length)
@@ -237,7 +249,7 @@ function SongSlots({ queue, onChange, preferTabId }: { queue: string[]; onChange
       </DndContext>
       {Array.from({ length: empty }, (_, i) => (
         <TrackPicker key={`empty-${i}`} kind="music" exclude={queue} preferTabId={preferTabId} onPick={(id) => onChange([...queue, id])}>
-          <EmptySlot data-testid="scene-add-song" label={t('scenes.addSong')} />
+          <EmptySlot data-testid="scene-add-song" aria-invalid={invalid && i === 0} label={t('scenes.addSong')} />
         </TrackPicker>
       ))}
     </div>
@@ -299,6 +311,7 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
   const [randomSfx, setRandomSfx] = useState(initial.randomSfx)
   const [volumes, setVolumes] = useState(initial.volumes)
   const [hotkey, setHotkey] = useState(initial.hotkey)
+  const required = useRequired()
 
   // The scene was deleted elsewhere (another window action, an undo) while this dialog was open.
   const missing = sceneId !== null && !scene
@@ -318,7 +331,7 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
 
   const save = async (): Promise<void> => {
     const trimmed = name.trim()
-    if (!canSave) return
+    if (!required.check(canSave)) return
     const fields = {
       icon,
       musicMode: keepMusic ? ('keep' as const) : ('set' as const),
@@ -368,14 +381,14 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
           <Button variant="secondary" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button data-testid="scene-save" disabled={!canSave} onClick={() => void save()}>
+          <Button data-testid="scene-save" onClick={() => void save()}>
             {t('common.save')}
           </Button>
         </>
       }
     >
       <FieldGroup>
-        <Field>
+        <Field data-invalid={required.mark(!name.trim())}>
           <FieldLabel htmlFor="scene-name">{t('scenes.name')}</FieldLabel>
           <Input
             id="scene-name"
@@ -383,9 +396,11 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
             maxLength={60}
             autoFocus
             placeholder={t('scenes.namePlaceholder')}
+            aria-invalid={required.mark(!name.trim())}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void save()}
           />
+          {required.mark(!name.trim()) && <FieldError>{t('required.name')}</FieldError>}
         </Field>
 
         {scene && (
@@ -429,7 +444,7 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
                 <span className="text-xs text-muted-foreground">{t('scenes.songsFirst')}</span>
                 {queue.length > 1 && <span className="text-[0.6875rem] text-muted-foreground">{t('scenes.dragToReorder')}</span>}
               </div>
-              <SongSlots queue={queue} onChange={setQueue} preferTabId={playlist ? tabId : null} />
+              <SongSlots queue={queue} onChange={setQueue} preferTabId={playlist ? tabId : null} invalid={required.mark(needsSongs)} />
               <div className="grid grid-cols-2 gap-3">
                 <Field>
                   <FieldLabel className="text-xs text-muted-foreground">{t('scenes.thenLabel')}</FieldLabel>
@@ -451,10 +466,10 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
                   </Select>
                 </Field>
                 {playlist && (
-                  <Field>
-                    <FieldLabel className="text-xs text-muted-foreground">{t('scenes.playlist')}</FieldLabel>
+                  <Field data-invalid={required.mark(needsTab)}>
+                    <FieldLabel className={cn('text-xs', !required.mark(needsTab) && 'text-muted-foreground')}>{t('scenes.playlist')}</FieldLabel>
                     <Select value={tabId ?? undefined} onValueChange={setTabId}>
-                      <SelectTrigger className={cn('w-full', needsTab && 'ring-1 ring-destructive')}>
+                      <SelectTrigger className="w-full" aria-invalid={required.mark(needsTab)}>
                         <SelectValue placeholder={t('scenes.pickPlaylist')} />
                       </SelectTrigger>
                       <SelectContent position="popper">
@@ -469,7 +484,13 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
                   </Field>
                 )}
               </div>
-              {needsSongs && <FieldDescription className="text-xs text-warning">{t('scenes.repeatNeedsSongs')}</FieldDescription>}
+              {needsTab && required.mark(true) && <FieldError className="text-xs">{t('required.playlist')}</FieldError>}
+              {needsSongs &&
+                (required.mark(true) ? (
+                  <FieldError className="text-xs">{t('scenes.repeatNeedsSongs')}</FieldError>
+                ) : (
+                  <FieldDescription className="text-xs text-warning">{t('scenes.repeatNeedsSongs')}</FieldDescription>
+                ))}
               {playlist && tab && playableCount(library, tab.id) === 0 && (
                 <FieldDescription className="text-xs text-warning">{t('scenes.emptyPlaylistHint')}</FieldDescription>
               )}

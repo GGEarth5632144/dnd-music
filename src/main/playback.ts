@@ -9,7 +9,7 @@ import {
   type AudioPlayer,
   type VoiceConnection
 } from '@discordjs/voice'
-import { MAX_LIST_AMBIENCE, type AppState, type Bus, type PlaybackMode, type Scene, type Track } from '@shared/types'
+import { MAX_LIST_AMBIENCE, type AppState, type Bus, type PlaybackMode, type RepeatMode, type Scene, type Track } from '@shared/types'
 import { dbToGain, FRAME_MS } from './audio/constants'
 import { FfmpegSource, type SourceInput } from './audio/ffmpeg-source'
 import { Layer, MixCore, type FrameSource, type LayerBus, type LayerEndReason } from './audio/mix-core'
@@ -95,17 +95,18 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   private queue: string[] = []
   private queueIndex = -1
   private mode: PlaybackMode = 'shuffle'
-  /** false = the queue plays once and then the music ends (a scene whose songs are followed by silence). */
-  private loopQueue = true
+  /**
+   * Whether the playlist or scene starts over after its last song: "repeat" follows the repeat button, "always"
+   * is a scene set to repeat its songs or a tab in "loop one" mode, "never" a scene followed by silence.
+   */
+  private contextLoop: 'repeat' | 'always' | 'never' = 'repeat'
   private activeTabId: string | null = null
   private activeSceneId: string | null = null
   private readonly ambience = new Map<string, Layer>()
   private sfx: { layer: Layer; padId: string }[] = []
   private readonly sfxRepeats = new Map<string, SfxRepeat>()
-  /** Songs added with "Add to queue"; they play before the playlist carries on. */
+  /** Songs added with "Add to queue"; they play before the playlist carries on, in the order they were added. */
   private userQueue: string[] = []
-  /** The song that ends plays again, until turned off, Stop, or a playlist or scene is started. */
-  private repeatOne = false
   /** The song playing now or last, for repeat-one (the slot is already gone when a song ends). */
   private lastTrackId: string | null = null
   /** Which track each live layer is decoding, so a track can be released before its file is deleted. */
@@ -157,7 +158,9 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
         : null,
       upNext: this.upNext(),
       queued: [...this.userQueue],
-      repeatOne: this.repeatOne,
+      repeat: this.repeat,
+      upcoming: this.queueIndex >= 0 ? this.queue.slice(this.queueIndex + 1) : [],
+      contextLoops: this.loops && this.queue.length > 0,
       ambience: [...this.ambience.keys()],
       sfx: this.sfx.map((s) => s.padId),
       sfxRepeating: [...this.sfxRepeats.keys()],
@@ -177,11 +180,12 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.activeSceneId = null
     this.clearRandomSfx()
     this.unpause()
-    this.loopQueue = true
+    this.contextLoop = 'repeat'
     if (tabId) {
       const tab = this.library.getTab(tabId)
       const ids = this.library.playableMusic(tabId).map((t) => t.id)
       this.mode = tab.mode
+      if (tab.mode === 'loop_one') this.contextLoop = 'always'
       this.activeTabId = tabId
       this.queue = queueFrom(tab.mode, ids, trackId)
       this.queueIndex = this.queue.indexOf(trackId)
@@ -198,7 +202,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     const tab = this.library.getTab(tabId)
     this.clearRandomSfx()
     this.unpause()
-    this.repeatOne = false
+    this.endRepeatOne()
     this.startTabMusic(tab.id, null)
     this.setAmbience(tab.ambienceIds)
     this.activeSceneId = null
@@ -224,7 +228,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     if (sceneSetsMusic(scene)) {
       const samePlaylist = scene.queue.length === 0 && scene.tabId !== null && scene.tabId === this.activeTabId
       if (!(this.music && (wasActive || samePlaylist))) {
-        this.repeatOne = false
+        this.endRepeatOne()
         this.startSceneMusic(scene)
       }
     }
@@ -241,14 +245,11 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.changed()
   }
 
-  /** Skips to the next song (Next skips past a repeating song too). */
+  /** Skips to the next song (Next skips past a repeating song too); after the last song of the queue, the music stops. */
   next(): void {
-    if (this.queue.length === 0 && this.userQueue.length === 0) throw new AppError('playback.queueEmpty')
+    if (!this.music && this.queue.length === 0 && this.userQueue.length === 0) throw new AppError('playback.queueEmpty')
     this.unpause()
-    const before = this.queueIndex
-    this.advance(this.crossfadeFor(this.activeTabId), true)
-    // At the end of a queue that does not loop, Next simply ends the music.
-    if (this.queueIndex === -1 && before !== -1) this.fadeOutMusic(this.crossfadeFor(this.activeTabId))
+    if (!this.advance(this.crossfadeFor(this.activeTabId), true)) this.fadeOutMusic(this.crossfadeFor(this.activeTabId))
     this.changed()
   }
 
@@ -257,7 +258,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.queue = []
     this.queueIndex = -1
     this.userQueue = []
-    this.repeatOne = false
+    this.endRepeatOne()
     this.activeTabId = null
     this.activeSceneId = null
     this.clearRandomSfx()
@@ -358,20 +359,55 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.changed()
   }
 
+  /** Takes one song the DM added out of the queue (`index` counts in the added songs only). */
   removeFromQueue(index: number): void {
     if (index < this.userQueue.length) this.userQueue.splice(index, 1)
     this.changed()
   }
 
-  setRepeatOne(on: boolean): void {
-    this.repeatOne = on
+  /** Takes out every song the DM added; the playlist or scene carries on as it would have. */
+  clearQueue(): void {
+    this.userQueue = []
     this.changed()
   }
 
-  /** Plays a song and keeps playing it again and again (repeat-one). */
+  /** Moves one added song to another place among the added songs. */
+  moveInQueue(from: number, to: number): void {
+    if (from >= this.userQueue.length || to >= this.userQueue.length || from === to) return
+    const [id] = this.userQueue.splice(from, 1)
+    this.userQueue.splice(to, 0, id!)
+    this.changed()
+  }
+
+  /** Moves one of the playlist's coming songs to another place (both count in `upcoming`). */
+  moveUpcoming(from: number, to: number): void {
+    if (this.queueIndex < 0 || from === to) return
+    const base = this.queueIndex + 1
+    const count = this.queue.length - base
+    if (from >= count || to >= count) return
+    const [id] = this.queue.splice(base + from, 1)
+    this.queue.splice(base + to, 0, id!)
+    this.changed()
+  }
+
+  /** Skips one of the playlist's coming songs (`index` counts in `upcoming`). */
+  removeUpcoming(index: number): void {
+    if (this.queueIndex < 0) return
+    const at = this.queueIndex + 1 + index
+    if (at < this.queue.length) this.queue.splice(at, 1)
+    this.changed()
+  }
+
+  setRepeat(mode: RepeatMode): void {
+    if (mode === this.repeat) return
+    this.settings.update({ playback: { ...this.settings.get().playback, repeat: mode } })
+    this.changed()
+  }
+
+  /** Plays a song and keeps playing it again and again (repeat one). */
   playOnRepeat(trackId: string, tabId: string | null): void {
     this.playTrack(trackId, tabId)
-    this.repeatOne = true
+    this.setRepeat('one')
     this.changed()
   }
 
@@ -422,6 +458,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       this.queue = this.music ? [this.music.trackId] : []
       this.queueIndex = this.queue.length > 0 ? 0 : -1
       this.mode = 'sequential'
+      this.contextLoop = 'never'
       if (this.music) this.music.advancing = true
       this.changed()
     }
@@ -443,6 +480,23 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
 
   // ---------- internals ----------
 
+  private get repeat(): RepeatMode {
+    return this.settings.get().playback.repeat
+  }
+
+  /** Whether the playlist or scene starts over after its last song. */
+  private get loops(): boolean {
+    return this.contextLoop === 'always' || (this.contextLoop === 'repeat' && this.repeat === 'all')
+  }
+
+  /**
+   * Starting another playlist or scene, or Stop, ends "repeat one" (back to off), so a song put on repeat does
+   * not keep playing over the next scene. "Repeat all" stays on.
+   */
+  private endRepeatOne(): void {
+    if (this.repeat === 'one') this.setRepeat('off')
+  }
+
   private get ambienceFadeMs(): number {
     return this.settings.get().playback.ambienceFadeMs
   }
@@ -461,7 +515,6 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.queue = []
     this.queueIndex = -1
     this.userQueue = []
-    this.repeatOne = false
     this.activeTabId = null
     this.activeSceneId = null
     this.ambience.clear()
@@ -474,7 +527,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     const ids = this.library.playableMusic(tabId).map((t) => t.id)
     const start = startTrackId && ids.includes(startTrackId) ? startTrackId : null
     this.mode = tab.mode
-    this.loopQueue = true
+    this.contextLoop = tab.mode === 'loop_one' ? 'always' : 'repeat'
     this.activeTabId = tabId
     this.queue = queueFrom(tab.mode, ids, start)
     this.queueIndex = start ? this.queue.indexOf(start) : this.queue.length > 0 ? 0 : -1
@@ -495,7 +548,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     const rest = usesPlaylist && tab ? this.library.playableMusic(tab.id).map((t) => t.id).filter((id) => !songs.includes(id)) : []
     this.queue = [...songs, ...(scene.then === 'shuffle' ? shuffle(rest) : rest)]
     this.mode = scene.then === 'shuffle' ? 'shuffle' : 'sequential'
-    this.loopQueue = scene.then !== 'stop'
+    this.contextLoop = scene.then === 'repeat' ? 'always' : scene.then === 'stop' ? 'never' : 'repeat'
     this.activeTabId = usesPlaylist && tab ? tab.id : null
     this.queueIndex = this.queue.length > 0 ? 0 : -1
     const first = this.queue[0]
@@ -520,7 +573,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       let index = this.queueIndex + i
       if (index >= this.queue.length) {
         // A shuffled queue is reshuffled when it wraps, so what comes after the end is not known yet.
-        if (!this.loopQueue || this.mode === 'shuffle') break
+        if (!this.loops || this.mode === 'shuffle') break
         index %= this.queue.length
       }
       out.push(this.queue[index]!)
@@ -678,23 +731,33 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
    * Moves to the next song: the same one again under repeat-one (unless the DM pressed Next), else the songs
    * added to the queue, else the playlist.
    */
-  private advance(crossfadeMs: number, manual = false): void {
-    if (this.repeatOne && !manual && this.lastTrackId) {
+  /**
+   * Starts whatever comes next: the same song under repeat one (not for Next), then the songs the DM added, then
+   * the playlist or scene. Returns false when nothing is left: the queue has ended and the music stops.
+   */
+  private advance(crossfadeMs: number, manual = false): boolean {
+    if (this.repeat === 'one' && !manual && this.lastTrackId) {
       const again = this.library.findTrack(this.lastTrackId)
-      if (again && again.kind === 'music' && !again.hidden) return this.startMusic(again, crossfadeMs)
+      if (again && again.kind === 'music' && !again.hidden) {
+        this.startMusic(again, crossfadeMs)
+        return true
+      }
     }
     while (this.userQueue.length > 0) {
       const queued = this.library.findTrack(this.userQueue.shift()!)
-      if (queued && queued.kind === 'music' && !queued.hidden) return this.startMusic(queued, crossfadeMs)
+      if (queued && queued.kind === 'music' && !queued.hidden) {
+        this.startMusic(queued, crossfadeMs)
+        return true
+      }
     }
-    if (this.queue.length === 0) return
+    if (this.queue.length === 0) return false
     let nextIndex = this.queueIndex + 1
     if (nextIndex >= this.queue.length) {
-      if (!this.loopQueue) {
-        // The scene's songs are done and silence follows: let the last one finish on its own.
+      if (!this.loops) {
+        // The end of the queue: the last song finishes on its own and then it is quiet (no songs picked for the DM).
         this.queue = []
         this.queueIndex = -1
-        return
+        return false
       }
       nextIndex = 0
       if (this.mode === 'shuffle' && this.queue.length > 2) {
@@ -709,10 +772,10 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     if (!track || track.hidden) {
       this.queue.splice(nextIndex, 1)
       this.queueIndex = nextIndex - 1
-      if (this.queue.length > 0) this.advance(crossfadeMs)
-      return
+      return this.queue.length > 0 ? this.advance(crossfadeMs, manual) : false
     }
     this.startMusic(track, crossfadeMs)
+    return true
   }
 
   private startAmbience(trackId: string): void {
@@ -808,7 +871,8 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     if (music && !music.loop && !music.advancing && music.durationMs > 0) {
       const crossfade = this.crossfadeFor(this.activeTabId)
       const remaining = music.durationMs - (music.offsetMs + music.layer.positionMs)
-      const hasNext = this.queue.length > 0 || this.userQueue.length > 0 || this.repeatOne
+      const hasNext =
+        this.userQueue.length > 0 || this.repeat === 'one' || this.queueIndex + 1 < this.queue.length || (this.loops && this.queue.length > 0)
       if (remaining <= crossfade + FRAME_MS * 2 && hasNext) {
         music.advancing = true
         // Start the next track now so it overlaps the tail of the current one,

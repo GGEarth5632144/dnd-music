@@ -23,7 +23,7 @@ import { IMAGE_EXTENSIONS, storeSceneImage } from './scene-images'
 import { SettingsService } from './settings'
 import { clearToken, loadToken, normalizeToken, saveToken } from './token'
 import { checkOnStartup, initUpdater, installUpdateNow, startDownload } from './updater'
-import { AppTray, applyTitleBar, applyWindowMode, createMainWindow, openExternalSafe } from './window'
+import { AppTray, applyAlwaysOnTop, applyTitleBar, createMainWindow, openExternalSafe } from './window'
 
 registerMediaScheme()
 
@@ -163,12 +163,9 @@ function run(): void {
       'app.openFolder': async ({ which }) => {
         await shell.openPath(which === 'library' ? paths.libraryRoot : paths.logsDir)
       },
-      'app.setWindowMode': ({ compact, alwaysOnTop }) => {
-        const next = settings.update({
-          ...(compact !== undefined ? { compact } : {}),
-          ...(alwaysOnTop !== undefined ? { alwaysOnTop } : {})
-        })
-        if (win) applyWindowMode(win, next.compact, next.alwaysOnTop)
+      'app.setWindowMode': ({ alwaysOnTop }) => {
+        const next = settings.update(alwaysOnTop !== undefined ? { alwaysOnTop } : {})
+        if (win) applyAlwaysOnTop(win, next.alwaysOnTop)
       },
       'app.installUpdate': () => {
         if (voice.isActive()) throw new AppError('update.inSession')
@@ -299,7 +296,11 @@ function run(): void {
       'playback.stopSfx': ({ padId }) => playback.stopSfx(padId),
       'playback.addToQueue': ({ trackId }) => playback.addToQueue(trackId),
       'playback.removeFromQueue': ({ index }) => playback.removeFromQueue(index),
-      'playback.setRepeatOne': ({ on }) => playback.setRepeatOne(on),
+      'playback.clearQueue': () => playback.clearQueue(),
+      'playback.moveInQueue': ({ from, to }) => playback.moveInQueue(from, to),
+      'playback.moveUpcoming': ({ from, to }) => playback.moveUpcoming(from, to),
+      'playback.removeUpcoming': ({ index }) => playback.removeUpcoming(index),
+      'playback.setRepeat': ({ mode }) => playback.setRepeat(mode),
       'playback.playOnRepeat': ({ trackId, tabId }) => playback.playOnRepeat(trackId, tabId),
       'playback.setVolume': ({ bus, value }) => playback.setVolume(bus, value),
 
@@ -455,7 +456,7 @@ function run(): void {
     }
 
     const initial = settings.get()
-    win = createMainWindow(initial.compact, initial.alwaysOnTop, initial.appearance)
+    win = createMainWindow(initial.alwaysOnTop, initial.appearance)
     nativeTheme.on('updated', () => {
       if (win && settings.get().appearance.theme === 'system') applyTitleBar(win, settings.get().appearance)
     })
@@ -551,8 +552,22 @@ function run(): void {
             .split(',')
             .map((id) => id.replace(/[^\w-]/g, ''))
             .filter(Boolean)
+          // DND_MUSIC_CAPTURE_HOVER=<data-testid> rests the real mouse pointer on that element for the screenshot.
+          const hoverId = (process.env.DND_MUSIC_CAPTURE_HOVER ?? '').replace(/[^\w-]/g, '')
+          const hover = async (): Promise<void> => {
+            const wc = win?.webContents
+            if (!wc || !hoverId) return
+            const box = (await wc.executeJavaScript(
+              `(() => { const r = document.querySelector('[data-testid="${hoverId}"]')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })()`
+            )) as { x: number; y: number } | null
+            if (!box) return
+            wc.sendInputEvent({ type: 'mouseMove', x: Math.round(box.x) - 6, y: Math.round(box.y) })
+            wc.sendInputEvent({ type: 'mouseMove', x: Math.round(box.x), y: Math.round(box.y) })
+            await new Promise((resolve) => setTimeout(resolve, 500))
+          }
           void Promise.resolve(scrolled)
             .then(() => new Promise((resolve) => setTimeout(resolve, 300)))
+            .then(hover)
             .then(() =>
               hitIds.length === 0
                 ? undefined

@@ -11,7 +11,6 @@ import { attempt, useStore, type View } from './lib/store'
 import { TopBar } from './components/TopBar'
 import { Dialogs } from './components/Dialogs'
 import { DropOverlay } from './components/DropOverlay'
-import { CompactConsole } from './components/CompactConsole'
 import { Console } from './pages/Console'
 import { LibraryPage } from './pages/Library'
 import { SettingsPage } from './pages/Settings'
@@ -122,19 +121,13 @@ export function App() {
           <Setup onDone={() => setWizardOpen(false)} />
         ) : (
           <div className="flex h-full flex-col">
-            {settings.compact ? (
-              <CompactConsole />
-            ) : (
-              <>
-                <TopBar />
-                <Main>
-                  {view === 'console' && <Console />}
-                  {view === 'library' && <LibraryPage />}
-                  {view === 'settings' && <SettingsPage onChangeToken={() => setWizardOpen(true)} />}
-                  {view === 'licenses' && <LicensesPage />}
-                </Main>
-              </>
-            )}
+            <TopBar />
+            <Main>
+              {view === 'console' && <Console />}
+              {view === 'library' && <LibraryPage />}
+              {view === 'settings' && <SettingsPage onChangeToken={() => setWizardOpen(true)} />}
+              {view === 'licenses' && <LicensesPage />}
+            </Main>
             <Dialogs />
             <DropOverlay />
           </div>

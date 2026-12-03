@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { createBounceFilter } from './wheel-bounce'
 
 /** How far one arrow click scrolls: most of the visible row, so the next cards slide into view. */
 const ARROW_SCROLL = 0.8
@@ -26,11 +27,15 @@ export function useHorizontalScroll<T extends HTMLElement>(): {
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    const notBounce = createBounceFilter()
     const onWheel = (e: WheelEvent): void => {
       // Trackpads already scroll sideways; only translate a mostly vertical wheel.
       if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return
       e.preventDefault()
-      el.scrollLeft += e.deltaY
+      const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * el.clientWidth : e.deltaY
+      // A worn wheel's stray notch the wrong way would make the row jump back (most visible at its end).
+      if (!notBounce(px, e.timeStamp)) return
+      el.scrollLeft += px
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('scroll', update, { passive: true })

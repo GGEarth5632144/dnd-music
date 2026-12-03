@@ -14,7 +14,7 @@ import {
 } from '@renderer/components/ui/alert-dialog'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@renderer/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@renderer/components/ui/field'
 import { Input } from '@renderer/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@renderer/components/ui/select'
 import { Slider } from '@renderer/components/ui/slider'
@@ -23,8 +23,10 @@ import { call } from '../lib/api'
 import { acceleratorKeys, formatDuration, text } from '../lib/format'
 import { TAB_ICON_LIST } from '../lib/icons'
 import { attempt, useStore, type Dialog as DialogState } from '../lib/store'
+import { useRequired } from '../lib/required'
 import { AppDialog } from './AppDialog'
-import { GroupChecklist, GroupDialog, GroupsDialog, saveMembership } from './GroupDialogs'
+import { AddItemsDialog } from './AddItemsDialog'
+import { GroupDialog, GroupPicker, GroupsDialog, groupOf, saveMembership } from './GroupDialogs'
 import { ImportReview } from './ImportReview'
 import { MoveDialog } from './MoveDialog'
 import { SceneDialog } from './SceneDialog'
@@ -52,6 +54,8 @@ export function Dialogs() {
       return <GroupDialog dialog={dialog} onClose={close} />
     case 'groups':
       return <GroupsDialog dialog={dialog} onClose={close} />
+    case 'addItems':
+      return <AddItemsDialog dialog={dialog} onClose={close} />
   }
 }
 
@@ -91,13 +95,14 @@ function TabDialog({ tabId, onClose }: { tabId: string | null; onClose: () => vo
   const [icon, setIcon] = useState(tab?.icon ?? 'music')
   const [crossfade, setCrossfade] = useState<number | null>(tab?.crossfadeMs ?? null)
   const [ambienceIds, setAmbienceIds] = useState<string[]>(tab?.ambienceIds ?? [])
+  const required = useRequired()
   const ambienceTracks = tab
     ? tab.trackIds.map((id) => library.tracks.find((x) => x.id === id)).filter((x): x is Track => !!x && x.kind === 'ambience' && !x.hidden)
     : []
 
   const save = async (): Promise<void> => {
     const trimmed = name.trim()
-    if (!trimmed) return
+    if (!required.check(!!trimmed)) return
     if (!tab) {
       // Tabs are monochrome now; the stored colour only keeps older libraries valid.
       const color = TAB_COLORS[library.tabs.length % TAB_COLORS.length]!
@@ -170,23 +175,23 @@ function TabDialog({ tabId, onClose }: { tabId: string | null; onClose: () => vo
           <Button variant="secondary" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button disabled={!name.trim()} onClick={() => void save()}>
-            {t('common.save')}
-          </Button>
+          <Button onClick={() => void save()}>{t('common.save')}</Button>
         </>
       }
     >
       <FieldGroup>
-        <Field>
+        <Field data-invalid={required.mark(!name.trim())}>
           <FieldLabel htmlFor="tab-name">{t('tabs.name')}</FieldLabel>
           <Input
             id="tab-name"
             value={name}
             maxLength={60}
             autoFocus
+            aria-invalid={required.mark(!name.trim())}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void save()}
           />
+          {required.mark(!name.trim()) && <FieldError>{t('required.name')}</FieldError>}
         </Field>
         <Field>
           <FieldLabel>{t('tabs.icon')}</FieldLabel>
@@ -261,13 +266,15 @@ function TrackDialog({ trackId, onClose }: { trackId: string; onClose: () => voi
   const [tags, setTags] = useState(track?.tags.join(', ') ?? '')
   const [volume, setVolume] = useState(track?.volume ?? 1)
   const [tabIds, setTabIds] = useState<string[]>(initialTabs)
+  const required = useRequired()
   if (!track) return null
 
   const save = async (): Promise<void> => {
+    if (!required.check(!!title.trim())) return
     await attempt(
       call('library.updateTrack', {
         id: track.id,
-        title: title.trim() || track.title,
+        title: title.trim(),
         tags: tags
           .split(',')
           .map((s) => s.trim())
@@ -302,9 +309,16 @@ function TrackDialog({ trackId, onClose }: { trackId: string; onClose: () => voi
       }
     >
       <FieldGroup>
-        <Field>
+        <Field data-invalid={required.mark(!title.trim())}>
           <FieldLabel htmlFor="track-title">{t('tracks.title')}</FieldLabel>
-          <Input id="track-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+          <Input
+            id="track-title"
+            value={title}
+            maxLength={200}
+            aria-invalid={required.mark(!title.trim())}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          {required.mark(!title.trim()) && <FieldError>{t('required.name')}</FieldError>}
         </Field>
         <Field>
           <FieldLabel htmlFor="track-tags">{t('tracks.tags')}</FieldLabel>
@@ -354,24 +368,26 @@ function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
   const [volume, setVolume] = useState(pad?.volume ?? 1)
   const [repeat, setRepeat] = useState(pad?.repeat ?? 1)
   const [gapSec, setGapSec] = useState(pad?.repeatGapSec ?? 0)
-  const [groupIds, setGroupIds] = useState(() => groups.filter((g) => g.kind === 'sfx' && g.itemIds.includes(padId)).map((g) => g.id))
+  const [groupId, setGroupId] = useState(() => groupOf(groups, 'sfx', padId))
+  const required = useRequired()
   if (!pad) return null
   // Once, a few times, or until stopped (0); a count set some other way stays offered.
   const repeatChoices = [...new Set([1, 2, 3, 5, 0, pad.repeat])].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b))
 
   const save = async (): Promise<void> => {
     const trimmed = label.trim()
+    if (!required.check(!!trimmed)) return
     await attempt(
       call('sfx.updatePad', {
         id: pad.id,
-        ...(trimmed && trimmed !== text(pad.label) ? { label: trimmed } : {}),
+        ...(trimmed !== text(pad.label) ? { label: trimmed } : {}),
         slot,
         volume,
         repeat,
         repeatGapSec: gapSec
       })
     )
-    await saveMembership('sfx', pad.id, groupIds)
+    await saveMembership('sfx', pad.id, groupId)
     onClose()
   }
 
@@ -405,9 +421,16 @@ function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
       }
     >
       <FieldGroup>
-        <Field>
+        <Field data-invalid={required.mark(!label.trim())}>
           <FieldLabel htmlFor="pad-label">{t('sfx.label')}</FieldLabel>
-          <Input id="pad-label" value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} />
+          <Input
+            id="pad-label"
+            value={label}
+            maxLength={60}
+            aria-invalid={required.mark(!label.trim())}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+          {required.mark(!label.trim()) && <FieldError>{t('required.name')}</FieldError>}
         </Field>
         <Field>
           <FieldLabel>{t('sfx.repeat')}</FieldLabel>
@@ -465,8 +488,8 @@ function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
           <Slider min={0} max={200} step={1} value={[Math.round(volume * 100)]} onValueChange={([v]) => setVolume((v ?? 100) / 100)} />
         </Field>
         <Field>
-          <FieldLabel>{t('groups.title')}</FieldLabel>
-          <GroupChecklist kind="sfx" selected={groupIds} onChange={setGroupIds} />
+          <FieldLabel>{t('groups.group')}</FieldLabel>
+          <GroupPicker kind="sfx" value={groupId} onChange={setGroupId} />
         </Field>
       </FieldGroup>
     </AppDialog>

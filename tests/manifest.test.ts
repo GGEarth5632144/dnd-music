@@ -56,7 +56,7 @@ describe('applyManifest', () => {
     tab.removedBuiltin = ['builtin.amb.fire']
     lib.tracks[0]!.hidden = true
     lib.sfxPads[0]!.slot = null
-    lib.sfxPads.push({ id: 'user-pad', label: 'Mine', trackId: 'u', category: 'other', volume: 1, slot: 1, hidden: false, repeat: 1, repeatGapSec: 0 })
+    lib.sfxPads.push({ id: 'user-pad', label: 'Mine', trackId: 'u', category: 'other', volume: 1, slot: 1, hidden: false, repeat: 1, repeatGapSec: 0, favorite: false })
 
     applyManifest(lib, manifest(2, true))
     expect(tab.name).toBe('My tavern')
@@ -107,7 +107,7 @@ describe('applyManifest', () => {
 
   it('does not steal a quick slot the user already uses', () => {
     const lib = empty()
-    lib.sfxPads.push({ id: 'user-pad', label: 'Mine', trackId: 'u', category: 'other', volume: 1, slot: 1, hidden: false, repeat: 1, repeatGapSec: 0 })
+    lib.sfxPads.push({ id: 'user-pad', label: 'Mine', trackId: 'u', category: 'other', volume: 1, slot: 1, hidden: false, repeat: 1, repeatGapSec: 0, favorite: false })
     applyManifest(lib, manifest(1))
     expect(lib.sfxPads.find((p) => p.id === 'builtin.sfx.bell.pad')!.slot).toBeNull()
   })

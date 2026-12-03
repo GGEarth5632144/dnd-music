@@ -1,4 +1,4 @@
-import { Fragment, type ComponentProps, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { cn } from 'cn'
 import type { Icon } from '@phosphor-icons/react'
 import { Button } from '@renderer/components/ui/button'
@@ -7,6 +7,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@renderer/components/ui
 import { Kbd, KbdGroup } from '@renderer/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { acceleratorKeys } from '../lib/format'
+import { useAudible } from '../lib/store'
 
 /** Icon-only shadcn Button with a tooltip, so every icon still says what it does. */
 export function IconButton({
@@ -61,10 +62,59 @@ export function Shortcut({ accelerator, className }: { accelerator: string; clas
   )
 }
 
-/** Three animated bars that mark whatever is playing. */
-export function Equalizer({ paused, className }: { paused?: boolean; className?: string }) {
+/** Gap between the end of the text and its next copy while it scrolls, in pixels. */
+const MARQUEE_GAP = 40
+/** Scrolling speed, in pixels per second. */
+const MARQUEE_SPEED = 35
+
+/**
+ * One line of text that scrolls sideways when it is too long to fit, and sits still when it fits. Two copies follow
+ * each other so the loop has no jump; the hover tooltip and screen readers get the text once.
+ */
+export function Marquee({ children, title, className }: { children: ReactNode; title?: string; className?: string }) {
+  const boxRef = useRef<HTMLSpanElement>(null)
+  const copyRef = useRef<HTMLSpanElement>(null)
+  /** How far one loop moves (text width plus the gap), or 0 when the text fits. */
+  const [distance, setDistance] = useState(0)
+
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const copy = copyRef.current
+    if (!box || !copy) return
+    const measure = (): void => {
+      const width = copy.getBoundingClientRect().width
+      setDistance(width > box.clientWidth + 1 ? Math.ceil(width) + MARQUEE_GAP : 0)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    observer.observe(copy)
+    return () => observer.disconnect()
+  }, [])
+
+  const moving = distance > 0
+  const style = moving
+    ? ({ ['--marquee-distance' as string]: `${distance}px`, ['--marquee-duration' as string]: `${(distance / MARQUEE_SPEED + 2).toFixed(1)}s` } as CSSProperties)
+    : undefined
   return (
-    <span className={cn('eq text-primary', paused && 'paused', className)} aria-hidden>
+    <span ref={boxRef} title={title} className={cn('block min-w-0 overflow-hidden whitespace-nowrap', moving && 'marquee-fade', className)}>
+      <span className={cn('inline-flex', moving && 'marquee-track')} style={style}>
+        <span ref={copyRef}>{children}</span>
+        {moving && (
+          <span aria-hidden style={{ paddingLeft: MARQUEE_GAP }}>
+            {children}
+          </span>
+        )}
+      </span>
+    </span>
+  )
+}
+
+/** Three animated bars that mark whatever is playing; they stand still while paused or while the bot is not in voice. */
+export function Equalizer({ paused, className }: { paused?: boolean; className?: string }) {
+  const audible = useAudible()
+  return (
+    <span className={cn('eq text-primary', (paused || !audible) && 'paused', className)} aria-hidden>
       <span />
       <span />
       <span />

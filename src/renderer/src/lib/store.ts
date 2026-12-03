@@ -6,6 +6,9 @@ import { showToast, type ToastAction } from './toast'
 
 export type View = 'console' | 'library' | 'settings' | 'licenses'
 
+/** Where the add picker puts what is picked: an SFX or ambience group, or a playlist. */
+export type AddTarget = { kind: BoardKind; groupId: string } | { kind: 'music'; tabId: string }
+
 export type Dialog =
   | { type: 'import'; paths: string[]; kind: TrackKind; tabId: string | null }
   | { type: 'tab'; tabId: string | null }
@@ -15,8 +18,10 @@ export type Dialog =
   | { type: 'scene'; sceneId: string | null }
   /** Make a group (groupId null) or rename one. A new group can start with one sound in it. */
   | { type: 'group'; kind: BoardKind; groupId: string | null; itemId?: string }
-  /** Which groups one sound (an SFX pad or an ambience loop) is in. */
+  /** Which group one sound (an SFX pad or an ambience loop) is in. */
   | { type: 'groups'; kind: BoardKind; itemId: string }
+  /** Pick sounds for a group, or songs from the library for a playlist. */
+  | { type: 'addItems'; target: AddTarget }
   | { type: 'confirm'; message: string; danger?: boolean; confirmLabel?: string; onConfirm: () => void | Promise<void> }
 
 export type SidePanelView = 'sfx' | 'ambience'
@@ -124,6 +129,14 @@ export async function succeeded(promise: Promise<unknown>): Promise<boolean> {
     await attempt(Promise.reject(error))
     return false
   }
+}
+
+/**
+ * Sound only reaches Discord while the bot is in a voice channel. Until then nothing moves (the mixer is pulled by
+ * Discord), so everything that shows "playing" (bars, the rippling song line, the Pause button) shows paused.
+ */
+export function useAudible(): boolean {
+  return useStore((s) => s.app?.voice.status === 'connected')
 }
 
 /** Drag-and-drop payload for dragging tracks onto a tab. */

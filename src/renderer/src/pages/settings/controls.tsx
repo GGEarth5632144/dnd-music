@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 import type { Icon } from '@phosphor-icons/react'
 import { Slider } from '@renderer/components/ui/slider'
 import { Switch } from '@renderer/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@renderer/components/ui/toggle-group'
 import { Row } from '../../components/common'
+import { SlidingIndicator } from '../../lib/motion'
 
 /**
  * Slider row that only saves when the thumb is released (onValueCommit): dragging stays smooth and the
@@ -76,7 +77,7 @@ export interface SegmentOption<T extends string> {
   icon?: Icon
 }
 
-/** iOS-style segmented control built from the shadcn ToggleGroup. */
+/** iOS-style segmented control built from the shadcn ToggleGroup; the chosen segment's highlight slides over. */
 export function Segmented<T extends string>({
   value,
   options,
@@ -90,20 +91,27 @@ export function Segmented<T extends string>({
   disabled?: boolean
   className?: string
 }) {
+  const ref = useRef<HTMLDivElement>(null)
   return (
     <ToggleGroup
+      ref={ref}
       type="single"
       spacing={0}
       value={value}
       disabled={disabled}
       onValueChange={(v) => v && onChange(v as T)}
-      className={cn('rounded-full bg-muted p-[3px]', className)}
+      className={cn('relative rounded-full bg-muted p-[3px]', className)}
     >
+      <SlidingIndicator
+        containerRef={ref}
+        watch={[value, options.length]}
+        className="rounded-full bg-background shadow-xs dark:bg-foreground/20"
+      />
       {options.map((option) => (
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          className="h-7 rounded-full! px-3 text-xs text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-foreground/20"
+          className="pop relative z-10 h-7 rounded-full! px-3 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent data-[state=on]:font-medium data-[state=on]:text-foreground dark:data-[state=on]:bg-transparent"
         >
           {option.icon && <option.icon weight={value === option.value ? 'fill' : undefined} />}
           {option.label}

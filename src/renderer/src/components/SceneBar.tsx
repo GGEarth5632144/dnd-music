@@ -31,7 +31,7 @@ function playScene(id: string): void {
   void attempt(call('playback.playScene', { sceneId: id }))
 }
 
-function SceneCard({ scene, compact }: { scene: Scene; compact?: boolean }) {
+function SceneCard({ scene }: { scene: Scene }) {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
   const playback = useStore((s) => s.app!.playback)
@@ -89,7 +89,7 @@ function SceneCard({ scene, compact }: { scene: Scene; compact?: boolean }) {
                 onClick={() => playScene(scene.id)}
                 className={cn(
                   'relative h-auto justify-start gap-3 overflow-hidden rounded-2xl bg-card text-left ring-1 ring-foreground/5 hover:bg-secondary active:scale-[0.98]',
-                  compact ? 'w-40 px-2.5 py-2' : 'w-52 px-3 py-2.5',
+                  'w-52 px-3 py-2.5',
                   image && 'text-white hover:bg-card hover:text-white',
                   active && 'ring-2 ring-primary',
                   active && !image && 'bg-primary/15 hover:bg-primary/20',
@@ -111,7 +111,7 @@ function SceneCard({ scene, compact }: { scene: Scene; compact?: boolean }) {
                 <span
                   className={cn(
                     'relative flex shrink-0 items-center justify-center rounded-xl',
-                    compact ? 'size-8' : 'size-9',
+                    'size-9',
                     image ? 'bg-white/15 text-white backdrop-blur-sm' : 'bg-secondary text-muted-foreground',
                     active && 'bg-primary text-primary-foreground'
                   )}
@@ -177,7 +177,7 @@ function SceneCard({ scene, compact }: { scene: Scene; compact?: boolean }) {
  * Row of scene cards above the tabs. One click switches the whole mood (playlist, ambience, levels);
  * drag to reorder, right-click for more. The wheel scrolls the row; arrows appear when there is more to see.
  */
-export function SceneBar({ compact }: { compact?: boolean }) {
+export function SceneBar() {
   const { t } = useTranslation()
   const library = useStore((s) => s.library)!
   const openDialog = useStore((s) => s.openDialog)
@@ -199,7 +199,7 @@ export function SceneBar({ compact }: { compact?: boolean }) {
   const mask = edgeFadeMask(scroll.canLeft, scroll.canRight)
 
   return (
-    <div className={cn('flex shrink-0 items-center gap-1', compact ? '' : 'px-3 pb-2')} data-testid="scene-bar">
+    <div className="flex shrink-0 items-center gap-1 px-3 pb-2" data-testid="scene-bar">
       <IconButton
         icon={CaretLeftIcon}
         size="icon-sm"
@@ -217,7 +217,7 @@ export function SceneBar({ compact }: { compact?: boolean }) {
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
               {scenes.map((scene) => (
-                <SceneCard key={scene.id} scene={scene} compact={compact} />
+                <SceneCard key={scene.id} scene={scene} />
               ))}
             </SortableContext>
           </DndContext>

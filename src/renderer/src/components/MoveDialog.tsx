@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { ArrowsLeftRightIcon, CopyIcon, PlusIcon } from '@phosphor-icons/react'
 import { TAB_COLORS } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@renderer/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@renderer/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@renderer/components/ui/input-group'
 import { ToggleGroup, ToggleGroupItem } from '@renderer/components/ui/toggle-group'
 import { call } from '../lib/api'
 import { text } from '../lib/format'
 import { tabIcon } from '../lib/icons'
 import { attempt, succeeded, useStore, type Dialog } from '../lib/store'
+import { useRequired } from '../lib/required'
 import { AppDialog } from './AppDialog'
 
 /** Shows a "moved to tab" toast; used by the dialog and by drag-and-drop onto a tab. */
@@ -23,6 +24,7 @@ export function MoveDialog({ dialog, onClose }: { dialog: Extract<Dialog, { type
   const tabs = useStore((s) => s.library!.tabs)
   const [mode, setMode] = useState<'move' | 'copy'>('move')
   const [newName, setNewName] = useState('')
+  const required = useRequired()
   const count = dialog.trackIds.length
 
   const moveTo = async (tabId: string, tabName: string): Promise<void> => {
@@ -33,7 +35,7 @@ export function MoveDialog({ dialog, onClose }: { dialog: Extract<Dialog, { type
 
   const createAndMove = async (): Promise<void> => {
     const name = newName.trim().slice(0, 60)
-    if (!name) return
+    if (!required.check(!!name)) return
     const color = TAB_COLORS[tabs.length % TAB_COLORS.length]!
     const tab = await attempt(call('tabs.create', { name, icon: 'music', color }))
     if (tab) await moveTo(tab.id, name)
@@ -78,23 +80,25 @@ export function MoveDialog({ dialog, onClose }: { dialog: Extract<Dialog, { type
               )
             })}
         </div>
-        <Field>
+        <Field data-invalid={required.mark(!newName.trim())}>
           <FieldLabel htmlFor="move-new-tab">{t('move.newTab')}</FieldLabel>
           <InputGroup>
             <InputGroupInput
               id="move-new-tab"
               value={newName}
+              aria-invalid={required.mark(!newName.trim())}
               maxLength={60}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void createAndMove()}
             />
             <InputGroupAddon align="inline-end">
-              <InputGroupButton variant="default" size="xs" disabled={!newName.trim()} onClick={() => void createAndMove()}>
+              <InputGroupButton variant="default" size="xs" onClick={() => void createAndMove()}>
                 <PlusIcon />
                 {t('move.create')}
               </InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
+          {required.mark(!newName.trim()) && <FieldError>{t('required.name')}</FieldError>}
         </Field>
       </FieldGroup>
     </AppDialog>

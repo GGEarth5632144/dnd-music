@@ -141,7 +141,7 @@ describe('settings schema', () => {
     })
     expect(s.layout.sfxPanel).toBe('right')
     expect(s.layout.sfxColumns).toBe(3)
-    expect(s.playback).toEqual({ stopFadeMs: 1500, ambienceFadeMs: 2000, sfxPolyphony: 4, sfxPress: 'stop', duckDb: 0 })
+    expect(s.playback).toEqual({ stopFadeMs: 1500, ambienceFadeMs: 2000, sfxPolyphony: 4, sfxPress: 'stop', duckDb: 0, repeat: 'off' })
     expect(s.hotkeys.pause).toBe('CommandOrControl+Alt+0')
   })
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Language } from '@shared/types'
 import { cn } from 'cn'
@@ -26,6 +26,7 @@ import { ScrollArea } from '@renderer/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@renderer/components/ui/select'
 import { call } from '../lib/api'
 import { attempt, updateSettings, useStore } from '../lib/store'
+import { SlidingIndicator, useEnterAnimation } from '../lib/motion'
 import { Group, Row } from '../components/common'
 import { AppearanceSection, LayoutSection } from './settings/Appearance'
 import { HotkeysSection, PlaybackSection } from './settings/Playback'
@@ -266,10 +267,15 @@ function AboutSection() {
 export function SettingsPage({ onChangeToken }: { onChangeToken: () => void }) {
   const { t } = useTranslation()
   const [section, setSection] = useState<Section>('general')
+  const navRef = useRef<HTMLElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  // The page slides in from the side the highlight moved toward (up or down the list).
+  useEnterAnimation(bodyRef, section, SECTIONS, 'y')
 
   return (
     <div className="flex h-full gap-3 px-3 pb-3">
-      <nav className="flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto rounded-3xl bg-card p-2 ring-1 ring-foreground/5">
+      <nav ref={navRef} className="relative flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto rounded-3xl bg-card p-2 ring-1 ring-foreground/5">
+        <SlidingIndicator containerRef={navRef} watch={[section]} className="rounded-xl bg-primary shadow-sm" />
         {SECTIONS.map((s) => {
           const SectionIcon = SECTION_ICONS[s]
           const active = s === section
@@ -278,15 +284,18 @@ export function SettingsPage({ onChangeToken }: { onChangeToken: () => void }) {
               key={s}
               variant="ghost"
               data-testid={`settings-${s}`}
+              data-active={active}
               onClick={() => setSection(s)}
               className={cn(
-                'h-9 justify-start gap-3 rounded-xl px-2.5 font-normal text-foreground/80',
-                active && 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground dark:hover:bg-primary'
+                // The sliding highlight behind the list marks the open section; the button itself stays clear.
+                'pop relative z-10 h-9 justify-start gap-3 rounded-xl px-2.5 font-normal text-foreground/80',
+                'hover:bg-transparent hover:text-foreground dark:hover:bg-transparent',
+                active && 'text-primary-foreground hover:text-primary-foreground'
               )}
             >
               <span
                 className={cn(
-                  'flex size-6 items-center justify-center rounded-md',
+                  'flex size-6 items-center justify-center rounded-md transition-colors duration-300',
                   active ? 'bg-primary-foreground/20' : 'bg-secondary text-muted-foreground'
                 )}
               >
@@ -299,7 +308,7 @@ export function SettingsPage({ onChangeToken }: { onChangeToken: () => void }) {
       </nav>
       <div className="min-w-0 flex-1 overflow-hidden">
         <ScrollArea className="h-full">
-          <div className="mx-auto max-w-2xl space-y-6 px-8 py-8">
+          <div ref={bodyRef} className="mx-auto max-w-2xl space-y-6 px-8 py-8">
             <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t(`settings.sections.${section}`)}</h1>
             {section === 'general' && <GeneralSection />}
             {section === 'appearance' && <AppearanceSection />}

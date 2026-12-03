@@ -118,7 +118,7 @@ function SortableTab({ tab, selected, playing, reordering }: { tab: Tab; selecte
             ).then((ok) => ok && announceMove(payload.trackIds.length, text(tab.name), mode))
           }}
           className={cn(
-            'relative z-10 h-8 gap-2 rounded-full px-3.5 text-[0.8125rem] text-muted-foreground transition-colors duration-300 hover:bg-secondary/60 hover:text-foreground',
+            'pop relative z-10 h-8 gap-2 rounded-full px-3.5 text-[0.8125rem] text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent',
             // The accent-coloured highlight that slides behind the tabs marks the open one; the tab itself stays clear.
             selected && 'font-medium text-primary-foreground hover:bg-transparent hover:text-primary-foreground dark:hover:bg-transparent',
             // While tabs are being reordered the highlight is hidden, so the open tab fills itself.

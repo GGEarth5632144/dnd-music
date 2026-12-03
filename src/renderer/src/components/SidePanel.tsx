@@ -1,7 +1,17 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from 'cn'
-import { FolderSimpleIcon, LightningIcon, PencilSimpleIcon, SpeakerSimpleSlashIcon, TrashIcon, UploadSimpleIcon, WavesIcon } from '@phosphor-icons/react'
+import {
+  FolderSimpleIcon,
+  HeartBreakIcon,
+  HeartIcon,
+  LightningIcon,
+  PencilSimpleIcon,
+  SpeakerSimpleSlashIcon,
+  TrashIcon,
+  UploadSimpleIcon,
+  WavesIcon
+} from '@phosphor-icons/react'
 import type { Track } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@renderer/components/ui/context-menu'
@@ -14,9 +24,9 @@ import { acceleratorKeys } from '../lib/format'
 import { SlidingIndicator, useEnterAnimation } from '../lib/motion'
 import { attempt, useStore, type SidePanelView } from '../lib/store'
 import { ContextActions, Equalizer, IconButton } from './common'
-import { GroupBar, useBoardGroup } from './GroupBar'
+import { AddToGroup, FavoriteMark, FavoritesEmpty, GroupBar, useBoardGroup } from './GroupBar'
 import { padGrid, SfxBoard } from './SfxBoard'
-import { confirmDeleteTrack } from './TrackRow'
+import { confirmDeleteTrack, toggleFavorite } from './TrackRow'
 
 const VIEWS: readonly SidePanelView[] = ['sfx', 'ambience']
 
@@ -26,7 +36,7 @@ const VIEWS: readonly SidePanelView[] = ['sfx', 'ambience']
  * because the tooltip around the SFX segment replaces its data-state with its own.
  */
 const SEGMENT = cn(
-  'relative z-10 h-7 gap-1.5 rounded-full px-3 text-xs text-muted-foreground transition-colors duration-300',
+  'pop relative z-10 h-7 gap-1.5 rounded-full px-3 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground',
   'data-[state=on]:bg-transparent data-[state=on]:font-medium data-[state=on]:text-primary-foreground',
   'aria-checked:bg-transparent aria-checked:font-medium aria-checked:text-primary-foreground hover:aria-checked:bg-transparent'
 )
@@ -50,7 +60,8 @@ function AmbiencePad({ track }: { track: Track }) {
             active && 'bg-primary text-primary-foreground hover:bg-primary/90'
           )}
         >
-          <span className="line-clamp-2 pr-4 text-[0.8125rem] leading-tight font-medium">{track.title}</span>
+          <span className="line-clamp-2 pr-5 text-[0.8125rem] leading-tight font-medium">{track.title}</span>
+          {track.favorite && <FavoriteMark lit={active} />}
           {/* In the corner, so a two-line name is never cut off. */}
           <span className="absolute right-2.5 bottom-2">
             {active ? <Equalizer paused={paused} className="text-current" /> : <WavesIcon className="size-3.5 text-muted-foreground" />}
@@ -62,6 +73,11 @@ function AmbiencePad({ track }: { track: Track }) {
           items={[
             { label: active ? t('side.turnOff') : t('side.turnOn'), icon: WavesIcon, onSelect: toggle },
             { label: t('tracks.edit'), icon: PencilSimpleIcon, onSelect: () => openDialog({ type: 'track', trackId: track.id }) },
+            {
+              label: track.favorite ? t('queue.unfavorite') : t('queue.favorite'),
+              icon: track.favorite ? HeartBreakIcon : HeartIcon,
+              onSelect: () => toggleFavorite(track)
+            },
             {
               label: t('groups.manage'),
               icon: FolderSimpleIcon,
@@ -84,10 +100,14 @@ function AmbienceBoard({ columns }: { columns?: number | 'auto' }) {
   const tracks = useStore((s) => s.library!.tracks)
   const playing = useStore((s) => s.app!.playback.ambience)
   const configured = useStore((s) => s.settings!.layout.sfxColumns)
-  const { current } = useBoardGroup('ambience')
+  const { current, favorites } = useBoardGroup('ambience')
 
   const loops = tracks.filter((x) => x.kind === 'ambience' && !x.hidden)
-  const shown = current ? current.itemIds.map((id) => loops.find((x) => x.id === id)).filter((x): x is Track => !!x) : loops
+  const shown = current
+    ? current.itemIds.map((id) => loops.find((x) => x.id === id)).filter((x): x is Track => !!x)
+    : favorites
+      ? loops.filter((x) => x.favorite)
+      : loops
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="ambience-board">
@@ -113,13 +133,17 @@ function AmbienceBoard({ columns }: { columns?: number | 'auto' }) {
         )}
       </div>
       <ScrollArea className="min-h-0 flex-1">
-        {shown.length === 0 ? (
+        {shown.length === 0 && current ? (
+          <AddToGroup kind="ambience" groupId={current.id} empty />
+        ) : shown.length === 0 && favorites ? (
+          <FavoritesEmpty />
+        ) : shown.length === 0 ? (
           <Empty className="py-10">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <WavesIcon />
               </EmptyMedia>
-              <EmptyDescription>{current ? t('groups.emptyGroup') : t('side.ambienceEmpty')}</EmptyDescription>
+              <EmptyDescription>{t('side.ambienceEmpty')}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -127,6 +151,7 @@ function AmbienceBoard({ columns }: { columns?: number | 'auto' }) {
             {shown.map((track) => (
               <AmbiencePad key={track.id} track={track} />
             ))}
+            {current && <AddToGroup kind="ambience" groupId={current.id} />}
           </div>
         )}
       </ScrollArea>

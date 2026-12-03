@@ -97,7 +97,7 @@ export function SlidingIndicator({
  * Lets new content slide in from the side the highlight moved to (or rise in when there is no direction) when
  * `key` changes, without remounting anything. Skips the first render and respects reduced motion.
  */
-export function useEnterAnimation(ref: RefObject<HTMLElement | null>, key: unknown, order?: readonly unknown[]): void {
+export function useEnterAnimation(ref: RefObject<HTMLElement | null>, key: unknown, order?: readonly unknown[], axis: 'x' | 'y' = 'x'): void {
   const previous = useRef(key)
   useLayoutEffect(() => {
     const before = previous.current
@@ -107,10 +107,10 @@ export function useEnterAnimation(ref: RefObject<HTMLElement | null>, key: unkno
     const from = order ? order.indexOf(before) : -1
     const to = order ? order.indexOf(key) : -1
     const direction = from === -1 || to === -1 ? 0 : to > from ? 1 : -1
-    const offset = direction === 0 ? 'translateY(6px)' : `translateX(${direction * 14}px)`
+    const offset = direction === 0 ? 'translateY(6px)' : axis === 'y' ? `translateY(${direction * 10}px)` : `translateX(${direction * 14}px)`
     el.animate([{ opacity: 0, transform: offset }, { opacity: 1, transform: 'none' }], {
       duration: 240,
       easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
     })
-  }, [ref, key, order])
+  }, [ref, key, order, axis])
 }

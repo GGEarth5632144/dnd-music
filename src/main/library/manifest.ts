@@ -162,7 +162,7 @@ export function applyManifest(library: Library, manifest: Manifest, now = Date.n
     if (existingPads.has(mp.id) || !shippedTrackIds.has(mp.trackId)) continue
     const slot = mp.slot !== null && !usedSlots.has(mp.slot) ? mp.slot : null
     if (slot !== null) usedSlots.add(slot)
-    library.sfxPads.push({ id: mp.id, label: displayName(mp.label), trackId: mp.trackId, category: mp.category, volume: 1, slot, hidden: false, repeat: 1, repeatGapSec: 0 })
+    library.sfxPads.push({ id: mp.id, label: displayName(mp.label), trackId: mp.trackId, category: mp.category, volume: 1, slot, hidden: false, repeat: 1, repeatGapSec: 0, favorite: false })
   }
 
   library.packVersion = manifest.version
