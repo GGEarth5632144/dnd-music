@@ -4,15 +4,38 @@ on:
   push:
     tags:
       - 'v*'
+  # Rebuilds an existing tag and attaches its files again, for example when its release was published
+  # before the installer was attached (2.2.1). Actions > Release > Run workflow, then type the tag.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to rebuild, for example v2.2.1'
+        required: true
 
 permissions:
   contents: write
 
+# Two runs for the same tag would upload over each other.
+concurrency: release-${{ github.event.inputs.tag || github.ref_name }}
+
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      # Passed to the scripts as an environment variable, never pasted into them.
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Check the tag matches the app version
+        shell: bash
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version tag: $TAG"; exit 1; }
+          version=$(node -p "require('./package.json').version")
+          [ "v$version" = "$TAG" ] || { echo "package.json is $version but the tag is $TAG"; exit 1; }
 
       - uses: actions/setup-node@v4
         with:
@@ -28,25 +51,30 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      # electron-builder uploads several files at once; when no release exists yet, each upload can
-      # create its own draft (v2.0.0 ended up with two drafts and the files split between them).
-      # Creating the draft first makes every upload land in the same release.
-      - name: Create draft release
+      # The installer is built before any release exists. electron-builder used to upload into a draft
+      # made at the start of the run, so the draft sat empty for minutes; publishing it then gave a
+      # release without the installer (2.2.1), and every app's update check failed until it was fixed.
+      - name: Build installer
+        run: npm run dist
+
+      - name: Attach the installer to a draft release
         shell: bash
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
-          # Notes for the version live in release-notes/<tag>.md; the app's update screen shows them too.
-          # Keep them short: 2.0.1 and 2.1.0 cannot scroll long notes (tests/release-notes.test.ts checks this).
-          notes="release-notes/${GITHUB_REF_NAME}.md"
-          if [ -f "$notes" ]; then
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "${GITHUB_REF_NAME#v}" --notes-file "$notes"
-          else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "${GITHUB_REF_NAME#v}" --notes ""
-          fi
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version="${TAG#v}"
+          files=("dist/DND-Music-Setup-${version}.exe" "dist/DND-Music-Setup-${version}.exe.blockmap" "dist/latest.yml")
+          for f in "${files[@]}"; do [ -s "$f" ] || { echo "Missing build output: $f"; exit 1; }; done
+          grep -qx "version: ${version}" dist/latest.yml || { echo "dist/latest.yml is not for ${version}"; exit 1; }
 
-      - name: Build and publish draft release
-        run: npm run release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # The title says to wait until every file is attached; it becomes the plain version below.
+            # Notes live in release-notes/<tag>.md and must stay short: 2.0.1 and 2.1.0 cannot scroll
+            # long notes (tests/release-notes.test.ts checks this). Long notes go in <tag>.full.md.
+            notes="release-notes/${TAG}.md"
+            if [ -f "$notes" ]; then notes_args=(--notes-file "$notes"); else notes_args=(--notes ""); fi
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "${version} (uploading, do not publish yet)" "${notes_args[@]}"
+          fi
+          # --clobber replaces files from an earlier run; this also repairs a release that was already published.
+          gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "${version}"
+          echo "Release ${TAG} has the installer, blockmap and latest.yml. It can be published now."
