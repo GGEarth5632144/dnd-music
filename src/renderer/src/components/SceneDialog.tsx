@@ -19,7 +19,7 @@ import {
   TrashIcon,
   XIcon
 } from '@phosphor-icons/react'
-import { MAX_AMBIENCE_LAYERS, MAX_RANDOM_SFX, MAX_SCENE_SONGS, type Scene, type SceneThen, type TrackKind } from '@shared/types'
+import { MAX_LIST_AMBIENCE, MAX_RANDOM_SFX, MAX_SCENE_SONGS, type Scene, type SceneThen, type TrackKind } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@renderer/components/ui/field'
 import { Input } from '@renderer/components/ui/input'
@@ -491,16 +491,15 @@ export function SceneDialog({ sceneId, onClose }: { sceneId: string | null; onCl
           </Field>
           {!keepAmbience && (
             <div className="flex flex-col gap-1.5" data-testid="scene-ambience">
-              {Array.from({ length: MAX_AMBIENCE_LAYERS }, (_, i) => {
-                const id = ambienceIds[i]
-                return id ? (
-                  <FilledSlot key={id} trackId={id} onRemove={() => setAmbienceIds(ambienceIds.filter((x) => x !== id))} />
-                ) : (
-                  <TrackPicker key={`empty-${i}`} kind="ambience" exclude={ambienceIds} onPick={(pick) => setAmbienceIds([...ambienceIds, pick])}>
-                    <EmptySlot label={t('scenes.addAmbience')} />
-                  </TrackPicker>
-                )
-              })}
+              {/* Any number of loops: the chosen ones, then one empty slot to add another. */}
+              {ambienceIds.map((id) => (
+                <FilledSlot key={id} trackId={id} onRemove={() => setAmbienceIds(ambienceIds.filter((x) => x !== id))} />
+              ))}
+              {ambienceIds.length < MAX_LIST_AMBIENCE && (
+                <TrackPicker kind="ambience" exclude={ambienceIds} onPick={(pick) => setAmbienceIds([...ambienceIds, pick])}>
+                  <EmptySlot label={t('scenes.addAmbience')} />
+                </TrackPicker>
+              )}
             </div>
           )}
         </FieldSet>

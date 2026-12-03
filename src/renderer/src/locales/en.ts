@@ -181,12 +181,47 @@ export const en = {
     bulkTagPlaceholder: '+ tag for selected (Enter)',
     count: '{{count}} items'
   },
+  queue: {
+    add: 'Add to queue',
+    added: 'Added "{{title}}" to the queue',
+    playOnRepeat: 'Play on repeat',
+    favorite: 'Add to favorites',
+    unfavorite: 'Remove from favorites',
+    favorited: 'Added "{{title}}" to favorites',
+    unfavorited: 'Removed "{{title}}" from favorites',
+    swipeQueue: 'Add to queue',
+    swipeFavorite: 'Favorite',
+    swipeUnfavorite: 'Unfavorite',
+    queued: 'In queue',
+    remove: 'Remove from queue',
+    repeatOne: 'Repeat this song',
+    favorites: 'Favorites'
+  },
   side: {
     switch: 'Switch between SFX and ambience',
     sfx: 'SFX',
     ambience: 'Ambience',
-    ambienceLimit: '{{count}}/{{max}} on · turning on more fades out the oldest',
-    ambienceEmpty: 'No ambience yet. Add files as Ambience.'
+    ambiencePlaying: '{{count}} playing',
+    ambienceHint: 'Tap loops to layer them, as many as you like',
+    allOff: 'Turn all off',
+    ambienceEmpty: 'No ambience yet. Add files as Ambience.',
+    turnOn: 'Turn on',
+    turnOff: 'Turn off'
+  },
+  groups: {
+    title: 'Groups',
+    all: 'All',
+    new: 'New group',
+    rename: 'Rename',
+    name: 'Group name',
+    namePlaceholder: 'e.g. Dragon fight',
+    deleteConfirm: 'Delete the group "{{name}}"? Its sounds stay in the library and under All.',
+    manage: 'Groups...',
+    manageTitle: 'Groups for "{{name}}"',
+    manageHint: 'A sound can be in several groups, and is always under All.',
+    none: 'No groups yet. Make one below.',
+    emptyGroup: 'Nothing in this group yet. Right-click a sound and choose Groups to add it.',
+    reorderHint: 'Drag to reorder, right-click to rename or delete'
   },
   sfx: {
     title: 'Sound effects',
@@ -198,6 +233,13 @@ export const en = {
     label: 'Button label',
     category: 'Category',
     deleteConfirm: 'Delete button "{{label}}"?',
+    repeat: 'Repeat',
+    repeatOnce: 'Once',
+    repeatTimes: '{{count}}×',
+    repeatForever: 'Until stopped',
+    repeatGap: 'Wait between plays',
+    repeatHint: 'Press the pad again to stop it at any time.',
+    repeating: 'Repeating',
     slotHintFor: 'Press 1-9 in the app, or {{modifier}}+number from any program'
   },
   import: {
@@ -258,7 +300,8 @@ export const en = {
     mixer: 'Mixer',
     notInVoiceWarning: 'The bot is not in a channel yet; sound starts when it joins',
     upNext: 'Up next',
-    upNextEmpty: 'Nothing else in the queue'
+    upNextEmpty: 'Nothing else in the queue',
+    queuedCount: '{{count}} in queue'
   },
   setup: {
     title: 'Set up your bot',
@@ -373,8 +416,9 @@ export const en = {
       polyphony: 'Overlapping SFX at most',
       polyphonyHint: 'Past this number the oldest sound is cut',
       retrigger: 'Pressing a pad again',
-      retriggers: { overlap: 'Layer', restart: 'Restart' },
+      retriggers: { stop: 'Stop', overlap: 'Layer', restart: 'Restart' },
       retriggerHint: {
+        stop: 'A lit pad stops when pressed again, like an ambience switch',
         overlap: 'Plays another copy on top of the one still playing',
         restart: 'Stops that pad and starts it again'
       },
@@ -552,6 +596,7 @@ export const en = {
     },
     library: {
       trackNotFound: 'Track not found',
+      groupNotFound: 'Group not found',
       fileMissing: 'File not found',
       unsupportedFormat: 'Unsupported file type',
       tooLarge: 'File is larger than 200 MB',

@@ -182,12 +182,47 @@ export const th: Translation<typeof en> = {
     bulkTagPlaceholder: '+ tag ให้ที่เลือก (Enter)',
     count: '{{count}} รายการ'
   },
+  queue: {
+    add: 'เพิ่มในคิว',
+    added: 'เพิ่ม "{{title}}" ในคิวแล้ว',
+    playOnRepeat: 'เล่นวนเพลงนี้',
+    favorite: 'เพิ่มในรายการโปรด',
+    unfavorite: 'เอาออกจากรายการโปรด',
+    favorited: 'เพิ่ม "{{title}}" ในรายการโปรดแล้ว',
+    unfavorited: 'เอา "{{title}}" ออกจากรายการโปรดแล้ว',
+    swipeQueue: 'เพิ่มในคิว',
+    swipeFavorite: 'รายการโปรด',
+    swipeUnfavorite: 'เอาออกจากรายการโปรด',
+    queued: 'ในคิว',
+    remove: 'เอาออกจากคิว',
+    repeatOne: 'เล่นวนเพลงนี้',
+    favorites: 'รายการโปรด'
+  },
   side: {
     switch: 'สลับแผง SFX / Ambience',
     sfx: 'SFX',
     ambience: 'Ambience',
-    ambienceLimit: 'เปิดอยู่ {{count}}/{{max}} · เปิดเกิน {{max}} เสียง เสียงที่เปิดก่อนสุดจะค่อยๆ ปิด',
-    ambienceEmpty: 'ยังไม่มี ambience ลองเพิ่มไฟล์แบบ Ambience'
+    ambiencePlaying: 'เปิดอยู่ {{count}} เสียง',
+    ambienceHint: 'กดเปิดซ้อนกันได้ไม่จำกัด',
+    allOff: 'ปิดทั้งหมด',
+    ambienceEmpty: 'ยังไม่มี ambience ลองเพิ่มไฟล์แบบ Ambience',
+    turnOn: 'เปิด',
+    turnOff: 'ปิด'
+  },
+  groups: {
+    title: 'กลุ่ม',
+    all: 'ทั้งหมด',
+    new: 'กลุ่มใหม่',
+    rename: 'เปลี่ยนชื่อ',
+    name: 'ชื่อกลุ่ม',
+    namePlaceholder: 'เช่น สู้มังกร',
+    deleteConfirm: 'ลบกลุ่ม "{{name}}"? เสียงในกลุ่มยังอยู่ในคลัง และยังอยู่ใน "ทั้งหมด"',
+    manage: 'กลุ่ม...',
+    manageTitle: 'กลุ่มของ "{{name}}"',
+    manageHint: 'เสียงหนึ่งอยู่ได้หลายกลุ่ม และอยู่ใน "ทั้งหมด" เสมอ',
+    none: 'ยังไม่มีกลุ่ม สร้างได้ด้านล่าง',
+    emptyGroup: 'กลุ่มนี้ยังว่าง คลิกขวาที่เสียงแล้วเลือก "กลุ่ม..." เพื่อเพิ่ม',
+    reorderHint: 'ลากเพื่อเรียงลำดับ คลิกขวาเพื่อเปลี่ยนชื่อหรือลบ'
   },
   sfx: {
     title: 'Sound Effects',
@@ -199,6 +234,13 @@ export const th: Translation<typeof en> = {
     label: 'ชื่อปุ่ม',
     category: 'หมวด',
     deleteConfirm: 'ลบปุ่ม "{{label}}"?',
+    repeat: 'เล่นซ้ำ',
+    repeatOnce: 'ครั้งเดียว',
+    repeatTimes: '{{count}} รอบ',
+    repeatForever: 'จนกว่าจะหยุด',
+    repeatGap: 'เว้นระหว่างรอบ',
+    repeatHint: 'กดปุ่มนั้นซ้ำเพื่อหยุดได้ทุกเมื่อ',
+    repeating: 'กำลังเล่นซ้ำ',
     slotHintFor: 'กดเลข 1-9 ในแอป หรือ {{modifier}}+เลข จากโปรแกรมไหนก็ได้'
   },
   import: {
@@ -259,7 +301,8 @@ export const th: Translation<typeof en> = {
     mixer: 'มิกเซอร์',
     notInVoiceWarning: 'bot ยังไม่อยู่ในห้อง เสียงจะเริ่มเมื่อเข้าห้อง',
     upNext: 'เพลงถัดไป',
-    upNextEmpty: 'ไม่มีเพลงถัดไปในคิว'
+    upNextEmpty: 'ไม่มีเพลงถัดไปในคิว',
+    queuedCount: 'คิว {{count}} เพลง'
   },
   setup: {
     title: 'ตั้งค่า bot ของคุณ',
@@ -374,8 +417,9 @@ export const th: Translation<typeof en> = {
       polyphony: 'SFX ซ้อนกันได้สูงสุด',
       polyphonyHint: 'เกินจำนวนนี้ เสียงที่เก่าที่สุดจะถูกตัด',
       retrigger: 'กดปุ่มเดิมซ้ำ',
-      retriggers: { overlap: 'เล่นซ้อน', restart: 'เริ่มใหม่' },
+      retriggers: { stop: 'หยุด', overlap: 'เล่นซ้อน', restart: 'เริ่มใหม่' },
       retriggerHint: {
+        stop: 'ปุ่มที่กำลังเล่นอยู่ กดซ้ำแล้วหยุด เหมือนสวิตช์ ambience',
         overlap: 'เล่นเสียงใหม่ซ้อนกับเสียงเดิมที่ยังไม่จบ',
         restart: 'หยุดเสียงเดิมของปุ่มนั้นแล้วเริ่มใหม่'
       },
@@ -553,6 +597,7 @@ export const th: Translation<typeof en> = {
     },
     library: {
       trackNotFound: 'ไม่พบเพลงนี้',
+      groupNotFound: 'ไม่พบกลุ่มนี้',
       fileMissing: 'ไม่พบไฟล์',
       unsupportedFormat: 'ไม่รองรับไฟล์ประเภทนี้',
       tooLarge: 'ไฟล์ใหญ่เกิน 200 MB',

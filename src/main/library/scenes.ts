@@ -1,4 +1,4 @@
-import { MAX_AMBIENCE_LAYERS, MAX_RANDOM_SFX, MAX_SCENE_SONGS, type Library, type Scene } from '@shared/types'
+import { MAX_LIST_AMBIENCE, MAX_RANDOM_SFX, MAX_SCENE_SONGS, type Library, type Scene } from '@shared/types'
 
 type StarterScene = Pick<Scene, 'id' | 'name' | 'icon'> & Partial<Omit<Scene, 'id' | 'name' | 'icon' | 'createdAt'>>
 
@@ -100,7 +100,7 @@ export function sanitizeScene(scene: Scene, library: Pick<Library, 'tabs' | 'tra
     ...scene,
     queue: scene.queue.filter((id) => isKind(id, 'music')).slice(0, MAX_SCENE_SONGS),
     tabId: tab ? tab.id : null,
-    ambienceIds: [...new Set(scene.ambienceIds)].filter((id) => isKind(id, 'ambience')).slice(0, MAX_AMBIENCE_LAYERS),
+    ambienceIds: [...new Set(scene.ambienceIds)].filter((id) => isKind(id, 'ambience')).slice(0, MAX_LIST_AMBIENCE),
     randomSfx: {
       padIds: [...new Set(scene.randomSfx.padIds)].filter((id) => library.sfxPads.some((p) => p.id === id)).slice(0, MAX_RANDOM_SFX),
       minSec,

@@ -245,8 +245,21 @@
   transform-origin: 0 8px;
   transition: transform 0.4s ease;
 }
+/* The handle on the song line rocks a little from side to side while the music plays. */
+@keyframes seek-thumb-rock {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+.seek-thumb-rock {
+  animation: seek-thumb-rock 0.85s ease-in-out infinite alternate;
+}
 @media (prefers-reduced-motion: reduce) {
-  .seek-wave {
+  .seek-wave,
+  .seek-thumb-rock {
     animation: none;
   }
 }

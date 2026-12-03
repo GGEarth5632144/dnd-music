@@ -57,8 +57,13 @@ export const TAB_COLORS = [
 /** Audio formats accepted on import. */
 export const SUPPORTED_EXTENSIONS = ['.mp3', '.ogg', '.opus', '.wav', '.flac', '.m4a', '.aac'] as const
 export const MAX_IMPORT_BYTES = 200 * 1024 * 1024
-export const MAX_AMBIENCE_LAYERS = 3
+/**
+ * How many loops a scene or a playlist can start at once. Playing ambience has no limit since 2.3; this only
+ * keeps a saved list sane.
+ */
+export const MAX_LIST_AMBIENCE = 50
 export const MAX_SFX_LAYERS = 4
+export const MAX_PAD_REPEAT = 50
 export const QUICK_SLOTS = 9
 
 /** Text that is either user-entered or a built-in pair of translations. */
@@ -103,6 +108,8 @@ export const TrackSchema = z.object({
   sourceUrl: z.string().optional(),
   hash: z.string().optional(),
   hidden: z.boolean().default(false),
+  /** Marked with the heart (swipe left on a row, or the row menu). */
+  favorite: z.boolean().default(false),
   createdAt: z.number()
 })
 export type Track = z.infer<typeof TrackSchema>
@@ -135,9 +142,27 @@ export const SfxPadSchema = z.object({
   volume: z.number().min(0).max(2).default(1),
   /** Quick slot 1-9 for number-key and global hotkeys. */
   slot: z.number().int().min(1).max(QUICK_SLOTS).nullable().default(null),
-  hidden: z.boolean().default(false)
+  hidden: z.boolean().default(false),
+  /** How many times one press plays it: 1 = once, 0 = again and again until it is pressed (or stopped) again. */
+  repeat: z.number().int().min(0).max(MAX_PAD_REPEAT).default(1),
+  /** Silence between repeats, in seconds. */
+  repeatGapSec: z.number().min(0).max(600).default(0)
 })
 export type SfxPad = z.infer<typeof SfxPadSchema>
+
+/**
+ * A group of SFX pads or ambience loops, shown as a chip above the board (like a playlist tab for songs).
+ * `itemIds` are pad ids for SFX and track ids for ambience; one sound can be in several groups.
+ */
+export const BOARD_KINDS = ['sfx', 'ambience'] as const
+export type BoardKind = (typeof BOARD_KINDS)[number]
+export const BoardGroupSchema = z.object({
+  id: z.string(),
+  kind: z.enum(BOARD_KINDS),
+  name: z.string().min(1).max(60),
+  itemIds: z.array(z.string()).default([])
+})
+export type BoardGroup = z.infer<typeof BoardGroupSchema>
 
 /** "set" = the scene sets the music (its own songs, then `then`); "keep" = whatever plays carries on. */
 export const SCENE_MUSIC_MODES = ['set', 'keep'] as const
@@ -201,7 +226,10 @@ export const LibrarySchema = z.object({
   sfxPads: z.array(SfxPadSchema).default([]),
   scenes: z.array(SceneSchema).default([]),
   /** Set once the starter scenes were added, so deleting them all does not bring them back. */
-  scenesSeeded: z.boolean().default(false)
+  scenesSeeded: z.boolean().default(false),
+  groups: z.array(BoardGroupSchema).default([]),
+  /** Set once the first groups were made from the SFX categories and the playlists' ambience (2.3). */
+  groupsSeeded: z.boolean().default(false)
 })
 export type Library = z.infer<typeof LibrarySchema>
 
@@ -260,8 +288,12 @@ export const PlaybackSettingsSchema = z.object({
   ambienceFadeMs: z.number().int().min(0).max(10000).default(2000),
   /** How many sound effects may overlap before the oldest is cut. */
   sfxPolyphony: z.number().int().min(1).max(8).default(4),
-  /** "restart": pressing a pad that is still playing restarts it instead of layering a second copy. */
-  sfxRetrigger: z.enum(['overlap', 'restart']).default('overlap'),
+  /**
+   * Pressing a pad that is still playing: "stop" stops it (like an ambience switch), "overlap" layers another
+   * copy, "restart" plays it again from the start. A pad that is repeating always stops. Named sfxRetrigger
+   * before 2.3; the new name moves everyone to "stop", which is what pressing a lit pad should do.
+   */
+  sfxPress: z.enum(['stop', 'overlap', 'restart']).default('stop'),
   /** Music and ambience are lowered by this many dB while a sound effect plays (0 = off). */
   duckDb: z.number().min(-24).max(0).default(0)
 })
@@ -393,10 +425,16 @@ export interface AppState {
     /** Last scene the DM switched to; cleared by Stop, Panic or picking a tab by hand. */
     activeSceneId: string | null
     music: { trackId: string; positionMs: number; durationMs: number } | null
-    /** The next few songs in the queue (shown when the player is made taller). */
+    /** The next few songs in the queue (shown when the player is made taller); songs added to the queue come first. */
     upNext: string[]
+    /** Songs added with "Add to queue", in order; they play before the rest of the playlist. */
+    queued: string[]
+    /** The current song plays again and again until this is turned off or another song is picked. */
+    repeatOne: boolean
     ambience: string[]
     sfx: string[]
+    /** Pads repeating right now (pressing one again stops it). */
+    sfxRepeating: string[]
     volumes: Volumes
   }
   update: {
@@ -418,6 +456,7 @@ export interface LibraryView {
   tabs: Tab[]
   sfxPads: SfxPad[]
   scenes: Scene[]
+  groups: BoardGroup[]
 }
 
 export interface ImportResult {

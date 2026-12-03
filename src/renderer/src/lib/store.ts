@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { IpcInput } from '@shared/ipc'
-import type { Appearance, AppState, Hotkeys, ImportProgress, Layout, LibraryView, PlaybackSettings, Settings, Toast, TrackKind } from '@shared/types'
+import type { Appearance, AppState, BoardKind, Hotkeys, ImportProgress, Layout, LibraryView, PlaybackSettings, Settings, Toast, TrackKind } from '@shared/types'
 import { ApiError, call } from './api'
 import { showToast, type ToastAction } from './toast'
 
@@ -13,6 +13,10 @@ export type Dialog =
   | { type: 'pad'; padId: string }
   | { type: 'move'; trackIds: string[]; fromTabId: string | null }
   | { type: 'scene'; sceneId: string | null }
+  /** Make a group (groupId null) or rename one. A new group can start with one sound in it. */
+  | { type: 'group'; kind: BoardKind; groupId: string | null; itemId?: string }
+  /** Which groups one sound (an SFX pad or an ambience loop) is in. */
+  | { type: 'groups'; kind: BoardKind; itemId: string }
   | { type: 'confirm'; message: string; danger?: boolean; confirmLabel?: string; onConfirm: () => void | Promise<void> }
 
 export type SidePanelView = 'sfx' | 'ambience'
@@ -37,6 +41,8 @@ interface Store {
   showHiddenTabs: boolean
   /** What the side panel shows: the SFX pads or the ambience loops. */
   sidePanel: SidePanelView
+  /** The group chip chosen on each board ('all' or a group id); kept while the panel switches sides. */
+  boardGroup: Record<BoardKind, string>
   search: string
   dialog: Dialog | null
   importProgress: ImportProgress | null
@@ -50,6 +56,7 @@ interface Store {
   selectTab: (id: string | null) => void
   setShowHiddenTabs: (value: boolean) => void
   setSidePanel: (view: SidePanelView) => void
+  setBoardGroup: (kind: BoardKind, groupId: string) => void
   setSearch: (value: string) => void
   openDialog: (dialog: Dialog) => void
   closeDialog: () => void
@@ -66,6 +73,7 @@ export const useStore = create<Store>((set) => ({
   selectedTabId: null,
   showHiddenTabs: false,
   sidePanel: readSidePanel(),
+  boardGroup: { sfx: 'all', ambience: 'all' },
   search: '',
   dialog: null,
   importProgress: null,
@@ -78,6 +86,7 @@ export const useStore = create<Store>((set) => ({
   setView: (view) => set({ view }),
   selectTab: (selectedTabId) => set({ selectedTabId, search: '' }),
   setShowHiddenTabs: (showHiddenTabs) => set({ showHiddenTabs }),
+  setBoardGroup: (kind, groupId) => set((s) => ({ boardGroup: { ...s.boardGroup, [kind]: groupId } })),
   setSidePanel: (sidePanel) => {
     try {
       localStorage.setItem(SIDE_PANEL_KEY, sidePanel)

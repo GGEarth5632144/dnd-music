@@ -6,6 +6,8 @@ import {
   MusicNotesIcon,
   PauseIcon,
   PlayIcon,
+  QueueIcon,
+  RepeatOnceIcon,
   SkipForwardIcon,
   SlidersHorizontalIcon,
   SpeakerHighIcon,
@@ -111,6 +113,8 @@ export function Transport({ size = 'md' }: { size?: 'md' | 'lg' }) {
   const idle = !playback.music && playback.ambience.length === 0
   return (
     <div className="flex items-center gap-1.5">
+      {/* As wide as the repeat button on the other side, so Play stays centred over the song line. */}
+      <span aria-hidden className={big ? 'size-9' : 'size-8'} />
       <IconButton
         icon={StopIcon}
         size={big ? 'icon' : 'icon-sm'}
@@ -136,6 +140,17 @@ export function Transport({ size = 'md' }: { size?: 'md' | 'lg' }) {
         label={t('common.next')}
         disabled={!playback.music}
         onClick={() => void attempt(call('playback.next'))}
+      />
+      <IconButton
+        icon={RepeatOnceIcon}
+        size={big ? 'icon' : 'icon-sm'}
+        weight={playback.repeatOne ? 'fill' : undefined}
+        label={t('queue.repeatOne')}
+        active={playback.repeatOne}
+        data-testid="repeat-one"
+        className={cn(playback.repeatOne && 'text-primary')}
+        disabled={!playback.music && !playback.repeatOne}
+        onClick={() => void attempt(call('playback.setRepeatOne', { on: !playback.repeatOne }))}
       />
     </div>
   )
@@ -163,7 +178,8 @@ export function NowPlayingInfo() {
   const { music, activeTabId, paused } = app.playback
   const track = music ? library.tracks.find((x) => x.id === music.trackId) : undefined
   const tab = activeTabId ? library.tabs.find((x) => x.id === activeTabId) : undefined
-  const notInVoice = app.voice.status === 'disconnected' && (music !== null || app.playback.ambience.length > 0)
+  const { ambience, sfx, sfxRepeating, queued } = app.playback
+  const notInVoice = app.voice.status === 'disconnected' && (music !== null || ambience.length + sfx.length + sfxRepeating.length > 0)
   const ArtIcon = tab ? tabIcon(tab.icon) : MusicNotesIcon
 
   return (
@@ -191,6 +207,13 @@ export function NowPlayingInfo() {
             <>
               {tab && <span className="truncate">{text(tab.name)}</span>}
               {paused && music && <span className="shrink-0">· {t('player.paused')}</span>}
+              {queued.length > 0 && (
+                <span className="flex shrink-0 items-center gap-1">
+                  {(tab || (paused && music)) && '·'}
+                  <QueueIcon className="size-3.5" />
+                  {t('player.queuedCount', { count: queued.length })}
+                </span>
+              )}
             </>
           )}
         </div>
@@ -253,6 +276,41 @@ function wavePath(width: number): string {
  * Song position as a line: the played part ripples while the music plays and lies flat when paused; the rest is
  * a plain line. Click or drag anywhere on it to jump in the song (arrow keys move 5 seconds).
  */
+/**
+ * The handle on the song line: the icon of the scene that is playing (or its playlist, or a note), rocking gently
+ * from side to side while the music plays and standing still when paused.
+ */
+function SeekThumb({ x, dragging, rocking }: { x: number; dragging: boolean; rocking: boolean }) {
+  const sceneIcon = useStore((s) =>
+    s.app!.playback.activeSceneId ? s.library!.scenes.find((x) => x.id === s.app!.playback.activeSceneId)?.icon : undefined
+  )
+  const tabIconName = useStore((s) =>
+    s.app!.playback.activeTabId ? s.library!.tabs.find((x) => x.id === s.app!.playback.activeTabId)?.icon : undefined
+  )
+  const name = sceneIcon ?? tabIconName
+  const ThumbIcon = name ? tabIcon(name) : MusicNotesIcon
+  return (
+    <div
+      aria-hidden
+      data-testid="seek-thumb"
+      className={cn(
+        'pointer-events-none absolute top-1/2 transition-transform duration-150',
+        dragging ? 'scale-115' : 'group-hover/seek:scale-110 group-focus-visible/seek:scale-110'
+      )}
+      style={{ left: x, translate: '-50% -50%' }}
+    >
+      <span
+        className={cn(
+          'flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-2 ring-card',
+          rocking && 'seek-thumb-rock'
+        )}
+      >
+        <ThumbIcon weight="fill" className="size-3.5" />
+      </span>
+    </div>
+  )
+}
+
 export function PlaybackProgress() {
   const { t } = useTranslation()
   const music = useStore((s) => s.app!.playback.music)
@@ -324,14 +382,22 @@ export function PlaybackProgress() {
   }
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (!canSeek) return
-    const step = { ArrowLeft: -KEY_STEP_MS, ArrowDown: -KEY_STEP_MS, ArrowRight: KEY_STEP_MS, ArrowUp: KEY_STEP_MS, PageDown: -6 * KEY_STEP_MS, PageUp: 6 * KEY_STEP_MS }[e.key]
+    const step = {
+      ArrowLeft: -KEY_STEP_MS,
+      ArrowDown: -KEY_STEP_MS,
+      ArrowRight: KEY_STEP_MS,
+      ArrowUp: KEY_STEP_MS,
+      PageDown: -6 * KEY_STEP_MS,
+      PageUp: 6 * KEY_STEP_MS
+    }[e.key]
     if (step === undefined && e.key !== 'Home') return
     e.preventDefault()
     seek(e.key === 'Home' ? 0 : shownMs + (step ?? 0))
   }
 
   return (
-    <div className="flex w-full items-center gap-2 text-[0.6875rem] text-muted-foreground tabular-nums">
+    // Room on each side for the round handle, so it never covers the times.
+    <div className="flex w-full items-center gap-3.5 text-[0.6875rem] text-muted-foreground tabular-nums">
       <span className={cn('w-9 text-right', dragMs !== null && 'text-foreground')}>{formatDuration(shownMs)}</span>
       <div
         ref={ref}
@@ -384,21 +450,9 @@ export function PlaybackProgress() {
                 />
               </g>
             </g>
-            {canSeek && (
-              <rect
-                x={x - 2}
-                y={1}
-                width={4}
-                height={WAVE_HEIGHT - 2}
-                rx={2}
-                className={cn(
-                  'fill-foreground transition-opacity',
-                  dragMs !== null ? 'opacity-100' : 'opacity-70 group-hover/seek:opacity-100 group-focus-visible/seek:opacity-100'
-                )}
-              />
-            )}
           </svg>
         )}
+        {canSeek && width > 0 && <SeekThumb x={x} dragging={dragMs !== null} rocking={rippling && dragMs === null} />}
       </div>
       <span className="w-9">{formatDuration(durationMs)}</span>
     </div>
@@ -409,6 +463,7 @@ export function PlaybackProgress() {
 function UpNext() {
   const { t } = useTranslation()
   const upNext = useStore((s) => s.app!.playback.upNext)
+  const queuedCount = useStore((s) => s.app!.playback.queued.length)
   const tracks = useStore((s) => s.library!.tracks)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden border-t border-border pt-2" data-testid="up-next">
@@ -419,11 +474,34 @@ function UpNext() {
         <ol className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-1.5">
           {upNext.map((id, i) => {
             const track = tracks.find((x) => x.id === id)
+            // Songs added with "Add to queue" come first; they can be taken out again.
+            const queued = i < queuedCount
             return (
-              <li key={`${id}-${i}`} className="flex h-9 min-w-0 items-center gap-2 rounded-xl bg-secondary px-3 text-xs">
-                <span className="w-3 shrink-0 text-muted-foreground tabular-nums">{i + 1}</span>
+              <li
+                key={`${id}-${i}`}
+                className={cn(
+                  'flex h-9 min-w-0 items-center gap-2 rounded-xl bg-secondary px-3 text-xs',
+                  queued && 'bg-primary/10 ring-1 ring-primary/25'
+                )}
+              >
+                {queued ? (
+                  <QueueIcon className="size-3.5 shrink-0 text-primary" aria-label={t('queue.queued')} />
+                ) : (
+                  <span className="w-3 shrink-0 text-muted-foreground tabular-nums">{i + 1}</span>
+                )}
                 <span className="min-w-0 flex-1 truncate">{track?.title ?? '?'}</span>
                 {track && <span className="shrink-0 text-muted-foreground tabular-nums">{formatDuration(track.durationMs)}</span>}
+                {queued && (
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="-mr-1.5 size-6 rounded-full"
+                    aria-label={t('queue.remove')}
+                    onClick={() => void attempt(call('playback.removeFromQueue', { index: i }))}
+                  >
+                    <XIcon className="size-3" />
+                  </Button>
+                )}
               </li>
             )
           })}

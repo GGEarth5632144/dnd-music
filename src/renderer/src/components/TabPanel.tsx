@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   GearSixIcon,
@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { call } from '../lib/api'
 import { text } from '../lib/format'
 import { tabIcon } from '../lib/icons'
+import { useEnterAnimation } from '../lib/motion'
 import { attempt, useStore } from '../lib/store'
 import { IconButton } from './common'
 import { TrackRow } from './TrackRow'
@@ -57,8 +58,12 @@ export function TabPanel() {
     () => (tab ? tab.trackIds.map((id) => byId.get(id)).filter((x): x is Track => !!x && !x.hidden) : []),
     [tab, byId]
   )
+  // Ambience loops live on the side panel (any number at once), so the tab lists only its songs.
   const music = tracks.filter((x) => x.kind === 'music')
-  const ambience = tracks.filter((x) => x.kind === 'ambience')
+  const sectionRef = useRef<HTMLElement>(null)
+  const tabOrder = useMemo(() => library.tabs.map((x) => x.id), [library.tabs])
+  // A new tab's songs slide in from the side the tab highlight moved to.
+  useEnterAnimation(sectionRef, selectedTabId, tabOrder)
 
   const query = search.trim().toLowerCase()
   const results = useMemo(
@@ -94,7 +99,7 @@ export function TabPanel() {
   const importHere = (): void => openDialog({ type: 'import', paths: [], kind: 'music', tabId: tab.id })
 
   return (
-    <section className="flex h-full min-w-0 flex-col">
+    <section ref={sectionRef} className="flex h-full min-w-0 flex-col">
       <header className="space-y-4 px-5 pt-5 pb-3">
         <div className="flex items-center gap-4">
           <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
@@ -103,7 +108,7 @@ export function TabPanel() {
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl leading-tight font-semibold tracking-tight">{text(tab.name)}</h1>
             <p className="text-[0.8125rem] text-muted-foreground">
-              {t('tracks.count', { count: tracks.length })} · {t(`tabs.modes.${tab.mode}`)}
+              {t('tracks.count', { count: music.length })} · {t(`tabs.modes.${tab.mode}`)}
             </p>
           </div>
           <Button
@@ -160,7 +165,7 @@ export function TabPanel() {
                 results.map((track) => <TrackRow key={track.id} track={track} tab={null} />)
               )}
             </Section>
-          ) : tracks.length === 0 ? (
+          ) : music.length === 0 ? (
             <Empty className="py-16">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -177,22 +182,11 @@ export function TabPanel() {
               </EmptyContent>
             </Empty>
           ) : (
-            <>
-              {music.length > 0 && (
-                <Section title={t('tabs.music')} count={music.length}>
-                  {music.map((track, i) => (
-                    <TrackRow key={track.id} track={track} tab={tab} index={i + 1} />
-                  ))}
-                </Section>
-              )}
-              {ambience.length > 0 && (
-                <Section title={t('tabs.ambience')} count={ambience.length}>
-                  {ambience.map((track) => (
-                    <TrackRow key={track.id} track={track} tab={tab} />
-                  ))}
-                </Section>
-              )}
-            </>
+            <Section title={t('tabs.music')} count={music.length}>
+              {music.map((track, i) => (
+                <TrackRow key={track.id} track={track} tab={tab} index={i + 1} />
+              ))}
+            </Section>
           )}
         </div>
       </ScrollArea>

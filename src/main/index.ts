@@ -259,7 +259,16 @@ function run(): void {
       'library.tagTracks': ({ trackIds, add, remove }) => library.tagTracks(trackIds, add, remove),
 
       'sfx.updatePad': ({ id, ...patch }) => library.updatePad(id, patch),
-      'sfx.deletePad': ({ id }) => library.deletePad(id),
+      'sfx.deletePad': ({ id }) => {
+        playback.stopSfx(id)
+        library.deletePad(id)
+      },
+
+      'groups.create': ({ kind, name, itemIds }) => library.createGroup(kind, name, itemIds),
+      'groups.rename': ({ id, name }) => library.renameGroup(id, name),
+      'groups.delete': ({ id }) => library.deleteGroup(id),
+      'groups.reorder': ({ kind, ids }) => library.reorderGroups(kind, ids),
+      'groups.setItems': ({ id, add, remove }) => library.setGroupItems(id, add, remove),
 
       'scenes.create': ({ name, ...patch }) => library.createScene(name, patch),
       'scenes.update': ({ id, ...patch }) => library.updateScene(id, patch),
@@ -287,6 +296,11 @@ function run(): void {
       'playback.panic': () => playback.panic(),
       'playback.toggleAmbience': ({ trackId }) => playback.toggleAmbience(trackId),
       'playback.triggerSfx': ({ padId }) => playback.triggerSfx(padId),
+      'playback.stopSfx': ({ padId }) => playback.stopSfx(padId),
+      'playback.addToQueue': ({ trackId }) => playback.addToQueue(trackId),
+      'playback.removeFromQueue': ({ index }) => playback.removeFromQueue(index),
+      'playback.setRepeatOne': ({ on }) => playback.setRepeatOne(on),
+      'playback.playOnRepeat': ({ trackId, tabId }) => playback.playOnRepeat(trackId, tabId),
       'playback.setVolume': ({ bus, value }) => playback.setVolume(bus, value),
 
       'settings.get': () => settings.get(),
@@ -470,8 +484,51 @@ function run(): void {
         })
         .filter((c) => c.id)
       const importPath = process.env.DND_MUSIC_CAPTURE_IMPORT
+      // DND_MUSIC_CAPTURE_DRAG=<data-testid>:<dx>:<dy>[:hold] drags that element with real mouse input (a swipe, or a
+      // drag onto a tab), after the clicks; "hold" keeps the button down so the screenshot shows the row mid-swipe.
+      const drag = (process.env.DND_MUSIC_CAPTURE_DRAG ?? '').split(':')
+      const dragId = (drag[0] ?? '').replace(/[^\w-]/g, '')
       win.webContents.once('did-finish-load', () => {
         if (importPath) setTimeout(() => send('import.open', { paths: [importPath] }), 1200 + clicks.length * 400 + 300)
+        if (dragId) {
+          setTimeout(() => {
+            const wc = win?.webContents
+            if (!wc) return
+            const dx = Number(drag[1]) || 0
+            const dy = Number(drag[2]) || 0
+            const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+            void (async () => {
+              const box = (await wc.executeJavaScript(
+                `(() => { const r = document.querySelector('[data-testid="${dragId}"]')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })()`
+              )) as { x: number; y: number } | null
+              if (!box) return
+              // Records what the page saw, written next to the screenshot as <png>.drag.json.
+              await wc.executeJavaScript(
+                `window.__drag = []; for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'dragstart', 'lostpointercapture'])` +
+                  ` document.addEventListener(type, (e) => { if (window.__drag.length < 80) window.__drag.push(type + ' ' + Math.round(e.clientX) + ' ' + (e.defaultPrevented ? 'prevented' : '')) }, true)`
+              )
+              setTimeout(
+                () =>
+                  void wc
+                    .executeJavaScript('JSON.stringify(window.__drag)')
+                    .then((log: string) => writeFileSync(`${capturePath}.drag.json`, log))
+                    .catch(() => undefined),
+                1200
+              )
+              const x = Math.round(box.x)
+              const y = Math.round(box.y)
+              wc.sendInputEvent({ type: 'mouseMove', x, y })
+              wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 })
+              for (let i = 1; i <= 15; i++) {
+                await pause(16)
+                wc.sendInputEvent({ type: 'mouseMove', x: Math.round(x + (dx * i) / 15), y: Math.round(y + (dy * i) / 15), modifiers: ['leftbuttondown'] })
+              }
+              if (drag[3] === 'hold') return
+              await pause(60)
+              wc.sendInputEvent({ type: 'mouseUp', x: x + dx, y: y + dy, button: 'left', clickCount: 1 })
+            })()
+          }, 1200 + clicks.length * 400 + 200)
+        }
         clicks.forEach(({ id, at }, i) => {
           setTimeout(() => {
             // Radix controls (tabs, menus, checkboxes) react to pointer/mouse down, not only to click.
@@ -511,7 +568,8 @@ function run(): void {
             .then((image) => image && writeFileSync(capturePath, image.toPNG()))
             .catch((error: unknown) => logger.error('Capture failed', error))
             .finally(() => app.quit())
-        }, importPath ? 9000 : 3000)
+          // DND_MUSIC_CAPTURE_DELAY=<ms> waits longer before the screenshot (a slow machine, a long drag).
+        }, Number(process.env.DND_MUSIC_CAPTURE_DELAY) || (importPath ? 9000 : 3000))
       })
     }
     win.on('close', (event) => {

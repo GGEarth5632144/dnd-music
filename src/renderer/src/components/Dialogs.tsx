@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowCounterClockwiseIcon, EyeIcon, EyeSlashIcon, TrashIcon } from '@phosphor-icons/react'
-import { QUICK_SLOTS, SFX_CATEGORIES, TAB_COLORS, type SfxCategory, type Tab, type Track } from '@shared/types'
+import { QUICK_SLOTS, TAB_COLORS, type Tab, type Track } from '@shared/types'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +24,7 @@ import { acceleratorKeys, formatDuration, text } from '../lib/format'
 import { TAB_ICON_LIST } from '../lib/icons'
 import { attempt, useStore, type Dialog as DialogState } from '../lib/store'
 import { AppDialog } from './AppDialog'
+import { GroupChecklist, GroupDialog, GroupsDialog, saveMembership } from './GroupDialogs'
 import { ImportReview } from './ImportReview'
 import { MoveDialog } from './MoveDialog'
 import { SceneDialog } from './SceneDialog'
@@ -47,6 +48,10 @@ export function Dialogs() {
       return <MoveDialog dialog={dialog} onClose={close} />
     case 'scene':
       return <SceneDialog sceneId={dialog.sceneId} onClose={close} />
+    case 'group':
+      return <GroupDialog dialog={dialog} onClose={close} />
+    case 'groups':
+      return <GroupsDialog dialog={dialog} onClose={close} />
   }
 }
 
@@ -226,7 +231,6 @@ function TabDialog({ tabId, onClose }: { tabId: string | null; onClose: () => vo
                         <Checkbox
                           id={`amb-${track.id}`}
                           checked={checked}
-                          disabled={!checked && ambienceIds.length >= 3}
                           onCheckedChange={() =>
                             setAmbienceIds((prev) => (checked ? prev.filter((id) => id !== track.id) : [...prev, track.id]))
                           }
@@ -344,11 +348,16 @@ function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
   const pad = useStore((s) => s.library!.sfxPads.find((p) => p.id === padId))
   const sfxModifier = useStore((s) => s.settings!.hotkeys.sfxModifier)
   const openDialog = useStore((s) => s.openDialog)
+  const groups = useStore((s) => s.library!.groups)
   const [label, setLabel] = useState(pad ? text(pad.label) : '')
-  const [category, setCategory] = useState<SfxCategory>(pad?.category ?? 'other')
   const [slot, setSlot] = useState<number | null>(pad?.slot ?? null)
   const [volume, setVolume] = useState(pad?.volume ?? 1)
+  const [repeat, setRepeat] = useState(pad?.repeat ?? 1)
+  const [gapSec, setGapSec] = useState(pad?.repeatGapSec ?? 0)
+  const [groupIds, setGroupIds] = useState(() => groups.filter((g) => g.kind === 'sfx' && g.itemIds.includes(padId)).map((g) => g.id))
   if (!pad) return null
+  // Once, a few times, or until stopped (0); a count set some other way stays offered.
+  const repeatChoices = [...new Set([1, 2, 3, 5, 0, pad.repeat])].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b))
 
   const save = async (): Promise<void> => {
     const trimmed = label.trim()
@@ -356,11 +365,13 @@ function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
       call('sfx.updatePad', {
         id: pad.id,
         ...(trimmed && trimmed !== text(pad.label) ? { label: trimmed } : {}),
-        category,
         slot,
-        volume
+        volume,
+        repeat,
+        repeatGapSec: gapSec
       })
     )
+    await saveMembership('sfx', pad.id, groupIds)
     onClose()
   }
 
@@ -398,46 +409,64 @@ function PadDialog({ padId, onClose }: { padId: string; onClose: () => void }) {
           <FieldLabel htmlFor="pad-label">{t('sfx.label')}</FieldLabel>
           <Input id="pad-label" value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} />
         </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field>
-            <FieldLabel>{t('sfx.category')}</FieldLabel>
-            <Select value={category} onValueChange={(v) => setCategory(v as SfxCategory)}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SFX_CATEGORIES.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {t(`sfx.categories.${c}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel>{t('sfx.slot')}</FieldLabel>
-            <Select value={slot === null ? 'none' : String(slot)} onValueChange={(v) => setSlot(v === 'none' ? null : Number(v))}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t('sfx.noSlot')}</SelectItem>
-                {Array.from({ length: QUICK_SLOTS }, (_, i) => i + 1).map((n) => (
-                  <SelectItem key={n} value={String(n)}>
-                    {n}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </div>
-        <FieldDescription>{t('sfx.slotHintFor', { modifier: acceleratorKeys(sfxModifier).join('+') })}</FieldDescription>
+        <Field>
+          <FieldLabel>{t('sfx.repeat')}</FieldLabel>
+          <ToggleGroup
+            type="single"
+            spacing={1}
+            value={String(repeat)}
+            onValueChange={(v) => v && setRepeat(Number(v))}
+            className="flex w-full flex-wrap"
+            data-testid="pad-repeat"
+          >
+            {repeatChoices.map((n) => (
+              <ToggleGroupItem
+                key={n}
+                value={String(n)}
+                className="h-8 flex-1 rounded-full px-3 text-xs data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+              >
+                {n === 1 ? t('sfx.repeatOnce') : n === 0 ? t('sfx.repeatForever') : t('sfx.repeatTimes', { count: n })}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          {repeat !== 1 && (
+            <>
+              <div className="mt-2 flex items-center justify-between">
+                <FieldLabel>{t('sfx.repeatGap')}</FieldLabel>
+                <span className="text-sm tabular-nums">{gapSec.toFixed(1)} s</span>
+              </div>
+              <Slider min={0} max={30} step={0.5} value={[Math.min(gapSec, 30)]} onValueChange={([v]) => setGapSec(v ?? 0)} />
+            </>
+          )}
+          <FieldDescription>{t('sfx.repeatHint')}</FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel>{t('sfx.slot')}</FieldLabel>
+          <Select value={slot === null ? 'none' : String(slot)} onValueChange={(v) => setSlot(v === 'none' ? null : Number(v))}>
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">{t('sfx.noSlot')}</SelectItem>
+              {Array.from({ length: QUICK_SLOTS }, (_, i) => i + 1).map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {n}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldDescription>{t('sfx.slotHintFor', { modifier: acceleratorKeys(sfxModifier).join('+') })}</FieldDescription>
+        </Field>
         <Field>
           <div className="flex items-center justify-between">
             <FieldLabel>{t('tracks.volume')}</FieldLabel>
             <span className="text-sm tabular-nums">{Math.round(volume * 100)}%</span>
           </div>
           <Slider min={0} max={200} step={1} value={[Math.round(volume * 100)]} onValueChange={([v]) => setVolume((v ?? 100) / 100)} />
+        </Field>
+        <Field>
+          <FieldLabel>{t('groups.title')}</FieldLabel>
+          <GroupChecklist kind="sfx" selected={groupIds} onChange={setGroupIds} />
         </Field>
       </FieldGroup>
     </AppDialog>

@@ -72,13 +72,14 @@ export function PlaybackSection() {
         />
         <SegmentRow
           label={t('settings.playback.retrigger')}
-          hint={t(`settings.playback.retriggerHint.${p.sfxRetrigger}`)}
-          value={p.sfxRetrigger}
+          hint={t(`settings.playback.retriggerHint.${p.sfxPress}`)}
+          value={p.sfxPress}
           options={[
+            { value: 'stop', label: t('settings.playback.retriggers.stop') },
             { value: 'overlap', label: t('settings.playback.retriggers.overlap') },
             { value: 'restart', label: t('settings.playback.retriggers.restart') }
           ]}
-          onChange={(sfxRetrigger) => set({ sfxRetrigger })}
+          onChange={(sfxPress) => set({ sfxPress })}
         />
         <SliderRow
           label={t('settings.playback.duck')}

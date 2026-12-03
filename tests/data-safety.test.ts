@@ -38,7 +38,7 @@ function pathsFor(): AppPaths {
 }
 
 function track(id: string, kind: Track['kind'] = 'music', extra: Partial<Track> = {}): Track {
-  return { id, title: id, kind, source: 'user', file: `${id}.mp3`, durationMs: 60_000, gainDb: 0, volume: 1, tags: [], hidden: false, createdAt: 0, ...extra }
+  return { id, title: id, kind, source: 'user', file: `${id}.mp3`, durationMs: 60_000, gainDb: 0, volume: 1, tags: [], hidden: false, favorite: false, createdAt: 0, ...extra }
 }
 
 /** library.json exactly as DND Music 2.0.1 wrote it: imported songs, a custom tab and three kinds of scene. */

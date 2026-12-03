@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from 'cn'
 import {
@@ -7,6 +7,8 @@ import {
   EyeIcon,
   EyeSlashIcon,
   HeadphonesIcon,
+  HeartBreakIcon,
+  HeartIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
   TagIcon,
@@ -27,11 +29,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ToggleGroup, ToggleGroupItem } from '@renderer/components/ui/toggle-group'
 import { call } from '../lib/api'
 import { formatDuration, text } from '../lib/format'
+import { SlidingIndicator } from '../lib/motion'
 import { togglePreview } from '../lib/preview'
 import { attempt, succeeded, useStore } from '../lib/store'
 import { SpacerRow, useVirtualRows } from '../lib/virtual-rows'
 import { ContextActions, IconButton, PageTitle, type MenuAction } from '../components/common'
-import { confirmDeleteTrack } from '../components/TrackRow'
+import { confirmDeleteTrack, toggleFavorite } from '../components/TrackRow'
+
+type LibraryFilter = TrackKind | 'all' | 'favorites'
+const FILTERS: readonly LibraryFilter[] = ['all', 'favorites', ...TRACK_KINDS]
 
 export function LibraryPage() {
   const { t } = useTranslation()
@@ -40,7 +46,8 @@ export function LibraryPage() {
   const showTags = useStore((s) => s.settings!.layout.showTags)
   const openDialog = useStore((s) => s.openDialog)
   const [query, setQuery] = useState('')
-  const [kind, setKind] = useState<TrackKind | 'all'>('all')
+  const [kind, setKind] = useState<LibraryFilter>('all')
+  const filterRef = useRef<HTMLDivElement>(null)
   const [showHidden, setShowHidden] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [bulkTag, setBulkTag] = useState('')
@@ -57,7 +64,7 @@ export function LibraryPage() {
   const rows = library.tracks.filter(
     (track) =>
       (showHidden || !track.hidden) &&
-      (kind === 'all' || track.kind === kind) &&
+      (kind === 'all' || (kind === 'favorites' ? track.favorite : track.kind === kind)) &&
       (!q || track.title.toLowerCase().includes(q) || track.tags.some((tag) => tag.toLowerCase().includes(q)))
   )
   const hiddenCount = library.tracks.filter((track) => track.hidden).length
@@ -77,6 +84,11 @@ export function LibraryPage() {
 
   const actions = (track: Track): MenuAction[] => [
     { label: t('common.preview'), icon: HeadphonesIcon, onSelect: () => void togglePreview(track.id) },
+    {
+      label: track.favorite ? t('queue.unfavorite') : t('queue.favorite'),
+      icon: track.favorite ? HeartBreakIcon : HeartIcon,
+      onSelect: () => toggleFavorite(track)
+    },
     { label: t('common.edit'), icon: PencilSimpleIcon, onSelect: () => openDialog({ type: 'track', trackId: track.id }) },
     ...(track.kind !== 'sfx'
       ? [{ label: t('move.menu'), icon: ArrowsLeftRightIcon, onSelect: () => openDialog({ type: 'move', trackIds: [track.id], fromTabId: null }) }]
@@ -98,7 +110,7 @@ export function LibraryPage() {
         title={t('nav.library')}
         subtitle={t('tracks.count', { count: rows.length })}
         actions={
-          <Button onClick={() => openDialog({ type: 'import', paths: [], kind: kind === 'all' ? 'music' : kind, tabId: null })}>
+          <Button onClick={() => openDialog({ type: 'import', paths: [], kind: kind === 'all' || kind === 'favorites' ? 'music' : kind, tabId: null })}>
             <UploadSimpleIcon data-icon="inline-start" />
             {t('common.import')}
           </Button>
@@ -112,14 +124,27 @@ export function LibraryPage() {
           </InputGroupAddon>
           <InputGroupInput placeholder={t('common.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
         </InputGroup>
-        <ToggleGroup type="single" spacing={0} value={kind} onValueChange={(v) => v && setKind(v as TrackKind | 'all')} className="rounded-full bg-muted p-[3px]">
-          {(['all', ...TRACK_KINDS] as const).map((k) => (
+        <ToggleGroup
+          ref={filterRef}
+          type="single"
+          spacing={0}
+          value={kind}
+          onValueChange={(v) => v && setKind(v as LibraryFilter)}
+          className="relative rounded-full bg-muted p-[3px]"
+        >
+          <SlidingIndicator
+            containerRef={filterRef}
+            watch={[kind]}
+            className="rounded-full bg-background shadow-xs dark:bg-foreground/20"
+          />
+          {FILTERS.map((k) => (
             <ToggleGroupItem
               key={k}
               value={k}
-              className="h-7 rounded-full! px-3.5 text-xs text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-foreground/20"
+              className="relative z-10 h-7 gap-1 rounded-full! px-3.5 text-xs text-muted-foreground transition-colors duration-300 data-[state=on]:bg-transparent data-[state=on]:text-foreground"
             >
-              {k === 'all' ? t('tracks.all') : t(`tracks.kinds.${k}`)}
+              {k === 'favorites' && <HeartIcon weight={kind === k ? 'fill' : undefined} className="text-rose-500" />}
+              {k === 'all' ? t('tracks.all') : k === 'favorites' ? t('queue.favorites') : t(`tracks.kinds.${k}`)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -229,7 +254,10 @@ export function LibraryPage() {
                             <Checkbox aria-label={track.title} checked={isSelected} onCheckedChange={() => toggle(track.id)} />
                           </TableCell>
                           <TableCell>
-                            <div className="truncate">{track.title}</div>
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate">{track.title}</span>
+                              {track.favorite && <HeartIcon weight="fill" className="size-3.5 shrink-0 text-rose-500" />}
+                            </div>
                             {showTags && track.tags.length > 0 && (
                               <div className="truncate text-[0.6875rem] text-muted-foreground">{track.tags.join(' · ')}</div>
                             )}

@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import {
   LIBRARY_SCHEMA_VERSION,
   LibrarySchema,
-  MAX_AMBIENCE_LAYERS,
+  MAX_LIST_AMBIENCE,
+  type BoardGroup,
+  type BoardKind,
   type Library,
   type LibraryView,
   type PackCredit,
@@ -25,6 +27,7 @@ import { logger } from '../logger'
 import { migrateLibrary, salvageLibrary } from '../migrate'
 import type { AppPaths } from '../paths'
 import { applyManifest, loadManifest, resetTabFromManifest, type Manifest } from './manifest'
+import { addToCategoryGroup, pruneGroups, seedGroups } from './groups'
 import { emptyScene, sanitizeScene, seedStarterScenes } from './scenes'
 
 /**
@@ -92,7 +95,9 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
         tabs: [],
         sfxPads: [],
         scenes: [],
-        scenesSeeded: false
+        scenesSeeded: false,
+        groups: [],
+        groupsSeeded: false
       }),
       { migrate: migrateLibrary, salvage: salvageLibrary }
     )
@@ -102,17 +107,21 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
     let dirty = false
     // A migrated or salvaged file is written back in the current format right away (the original was copied).
     if (this.loadIssue) dirty = true
+    const padsBefore = new Set(this.data.sfxPads.map((p) => p.id))
     if (this.manifest && applyManifest(this.data, this.manifest)) {
       logger.info(`Default pack applied (version ${this.manifest.version})`)
+      // Pads a pack update adds join their category's group, like imported ones.
+      for (const pad of this.data.sfxPads) if (!padsBefore.has(pad.id)) addToCategoryGroup(this.data, pad)
       dirty = true
     }
+    if (seedGroups(this.data)) dirty = true
     // Starter scenes point at the default pack, so they are only added when the pack is there.
     if (this.manifest && seedStarterScenes(this.data)) dirty = true
     if (dirty) this.file.save(this.data)
   }
 
   view(): LibraryView {
-    return { tracks: this.data.tracks, tabs: this.data.tabs, sfxPads: this.data.sfxPads, scenes: this.data.scenes }
+    return { tracks: this.data.tracks, tabs: this.data.tabs, sfxPads: this.data.sfxPads, scenes: this.data.scenes, groups: this.data.groups }
   }
 
   /** A deep copy of everything in library.json (for export and import). */
@@ -204,8 +213,9 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
     this.changed()
   }
 
-  updateTrack(id: string, patch: { title?: string; tags?: string[]; volume?: number }): void {
+  updateTrack(id: string, patch: { title?: string; tags?: string[]; volume?: number; favorite?: boolean }): void {
     const track = this.getTrack(id)
+    if (patch.favorite !== undefined) track.favorite = patch.favorite
     if (patch.title !== undefined) track.title = patch.title
     if (patch.tags !== undefined) track.tags = [...new Set(patch.tags)]
     if (patch.volume !== undefined) track.volume = patch.volume
@@ -233,6 +243,7 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
       tab.ambienceIds = tab.ambienceIds.filter((t) => t !== id)
     }
     this.sanitizeScenes()
+    pruneGroups(this.data)
     deleteFileWithRetry(this.trackPath(track))
     this.changed()
   }
@@ -267,8 +278,9 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
     if (patch.mode !== undefined) tab.mode = patch.mode
     if (patch.crossfadeMs !== undefined) tab.crossfadeMs = patch.crossfadeMs
     if (patch.ambienceIds !== undefined) {
-      const valid = patch.ambienceIds.filter((tid) => tab.trackIds.includes(tid) && this.findTrack(tid)?.kind === 'ambience')
-      tab.ambienceIds = [...new Set(valid)].slice(0, MAX_AMBIENCE_LAYERS)
+      // Any loop can be a playlist's default ambience, not only loops filed in that playlist.
+      const valid = patch.ambienceIds.filter((tid) => this.findTrack(tid)?.kind === 'ambience')
+      tab.ambienceIds = [...new Set(valid)].slice(0, MAX_LIST_AMBIENCE)
     }
     this.changed()
   }
@@ -372,14 +384,20 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
         break
       }
     }
-    const pad: SfxPad = { id: randomUUID(), label, trackId, category, volume: 1, slot, hidden: false }
+    const pad: SfxPad = { id: randomUUID(), label, trackId, category, volume: 1, slot, hidden: false, repeat: 1, repeatGapSec: 0 }
     this.data.sfxPads.push(pad)
+    addToCategoryGroup(this.data, pad)
     this.changed()
     return pad
   }
 
-  updatePad(id: string, patch: { label?: string; category?: SfxCategory; volume?: number; slot?: number | null }): SfxPad {
+  updatePad(
+    id: string,
+    patch: { label?: string; category?: SfxCategory; volume?: number; slot?: number | null; repeat?: number; repeatGapSec?: number }
+  ): SfxPad {
     const pad = this.getPad(id)
+    if (patch.repeat !== undefined) pad.repeat = patch.repeat
+    if (patch.repeatGapSec !== undefined) pad.repeatGapSec = patch.repeatGapSec
     if (patch.label !== undefined) pad.label = patch.label
     if (patch.category !== undefined) pad.category = patch.category
     if (patch.volume !== undefined) pad.volume = patch.volume
@@ -402,7 +420,56 @@ export class LibraryService extends EventEmitter<{ changed: [] }> {
     } else {
       this.data.sfxPads = this.data.sfxPads.filter((p) => p.id !== id)
       this.sanitizeScenes()
+      pruneGroups(this.data)
     }
+    this.changed()
+  }
+
+  // ---------- SFX / ambience groups ----------
+
+  getGroup(id: string): BoardGroup {
+    const group = this.data.groups.find((g) => g.id === id)
+    if (!group) throw new AppError('library.groupNotFound')
+    return group
+  }
+
+  private validItems(kind: BoardKind, ids: string[]): string[] {
+    const ok = (id: string): boolean =>
+      kind === 'sfx' ? this.data.sfxPads.some((p) => p.id === id) : this.findTrack(id)?.kind === 'ambience'
+    return [...new Set(ids)].filter(ok)
+  }
+
+  createGroup(kind: BoardKind, name: string, itemIds: string[] = []): BoardGroup {
+    const group: BoardGroup = { id: randomUUID(), kind, name, itemIds: this.validItems(kind, itemIds) }
+    this.data.groups.push(group)
+    this.changed()
+    return group
+  }
+
+  renameGroup(id: string, name: string): void {
+    this.getGroup(id).name = name
+    this.changed()
+  }
+
+  /** The sounds stay in the library (and under "All"); only the group goes. */
+  deleteGroup(id: string): void {
+    this.getGroup(id)
+    this.data.groups = this.data.groups.filter((g) => g.id !== id)
+    this.changed()
+  }
+
+  reorderGroups(kind: BoardKind, ids: string[]): void {
+    const mine = this.data.groups.filter((g) => g.kind === kind)
+    const others = this.data.groups.filter((g) => g.kind !== kind)
+    const ordered = ids.map((id) => mine.find((g) => g.id === id)).filter((g): g is BoardGroup => !!g)
+    this.data.groups = [...others, ...ordered, ...mine.filter((g) => !ids.includes(g.id))]
+    this.changed()
+  }
+
+  setGroupItems(id: string, add: string[], remove: string[]): void {
+    const group = this.getGroup(id)
+    const removing = new Set(remove)
+    group.itemIds = [...new Set([...group.itemIds.filter((x) => !removing.has(x)), ...this.validItems(group.kind, add)])]
     this.changed()
   }
 

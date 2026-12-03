@@ -9,7 +9,7 @@ import {
   type AudioPlayer,
   type VoiceConnection
 } from '@discordjs/voice'
-import { MAX_AMBIENCE_LAYERS, type AppState, type Bus, type PlaybackMode, type Scene, type Track } from '@shared/types'
+import { MAX_LIST_AMBIENCE, type AppState, type Bus, type PlaybackMode, type Scene, type Track } from '@shared/types'
 import { dbToGain, FRAME_MS } from './audio/constants'
 import { FfmpegSource, type SourceInput } from './audio/ffmpeg-source'
 import { Layer, MixCore, type FrameSource, type LayerBus, type LayerEndReason } from './audio/mix-core'
@@ -31,6 +31,8 @@ const POSITION_TICK_FRAMES = 25 // emit position updates every 500 ms
 /** Resuming uses the stop fade but never takes longer than this, so Play always feels immediate. */
 const RESUME_FADE_MAX_MS = 1500
 const UP_NEXT_COUNT = 5
+/** Pressing a lit pad stops it this quickly: no click, but it feels instant. */
+const SFX_STOP_FADE_MS = 120
 
 /** Chime used by the setup wizard's "test sound" button. */
 const TEST_TONE =
@@ -71,9 +73,18 @@ interface MusicSlot {
   advancing: boolean
 }
 
+/** A pad set to play more than once: how many plays are left, the play now sounding, and the wait before the next. */
+interface SfxRepeat {
+  trackId: string
+  remaining: number
+  layerId: string | null
+  timer: NodeJS.Timeout | null
+}
+
 /**
  * Owns the mixer, the Discord audio player and all playback rules:
- * music queue with crossfades, up to three ambience loops, up to four overlapping SFX, pause and panic.
+ * music queue with crossfades (plus songs added to the queue by hand and repeat-one), any number of ambience
+ * loops, overlapping SFX that can repeat, pause and panic.
  */
 export class PlaybackController extends EventEmitter<{ changed: [] }> {
   readonly core: MixCore
@@ -90,6 +101,13 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   private activeSceneId: string | null = null
   private readonly ambience = new Map<string, Layer>()
   private sfx: { layer: Layer; padId: string }[] = []
+  private readonly sfxRepeats = new Map<string, SfxRepeat>()
+  /** Songs added with "Add to queue"; they play before the playlist carries on. */
+  private userQueue: string[] = []
+  /** The song that ends plays again, until turned off, Stop, or a playlist or scene is started. */
+  private repeatOne = false
+  /** The song playing now or last, for repeat-one (the slot is already gone when a song ends). */
+  private lastTrackId: string | null = null
   /** Which track each live layer is decoding, so a track can be released before its file is deleted. */
   private readonly layerTracks = new Map<string, string>()
   private frameCounter = 0
@@ -138,8 +156,11 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
         ? { trackId: this.music.trackId, positionMs: this.music.offsetMs + this.music.layer.positionMs, durationMs: this.music.durationMs }
         : null,
       upNext: this.upNext(),
+      queued: [...this.userQueue],
+      repeatOne: this.repeatOne,
       ambience: [...this.ambience.keys()],
       sfx: this.sfx.map((s) => s.padId),
+      sfxRepeating: [...this.sfxRepeats.keys()],
       volumes: this.settings.get().volumes
     }
   }
@@ -177,6 +198,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     const tab = this.library.getTab(tabId)
     this.clearRandomSfx()
     this.unpause()
+    this.repeatOne = false
     this.startTabMusic(tab.id, null)
     this.setAmbience(tab.ambienceIds)
     this.activeSceneId = null
@@ -201,7 +223,10 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     }
     if (sceneSetsMusic(scene)) {
       const samePlaylist = scene.queue.length === 0 && scene.tabId !== null && scene.tabId === this.activeTabId
-      if (!(this.music && (wasActive || samePlaylist))) this.startSceneMusic(scene)
+      if (!(this.music && (wasActive || samePlaylist))) {
+        this.repeatOne = false
+        this.startSceneMusic(scene)
+      }
     }
     if (!scene.keepAmbience) {
       this.setAmbience(
@@ -216,11 +241,12 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.changed()
   }
 
+  /** Skips to the next song (Next skips past a repeating song too). */
   next(): void {
-    if (this.queue.length === 0) throw new AppError('playback.queueEmpty')
+    if (this.queue.length === 0 && this.userQueue.length === 0) throw new AppError('playback.queueEmpty')
     this.unpause()
     const before = this.queueIndex
-    this.advance(this.crossfadeFor(this.activeTabId))
+    this.advance(this.crossfadeFor(this.activeTabId), true)
     // At the end of a queue that does not loop, Next simply ends the music.
     if (this.queueIndex === -1 && before !== -1) this.fadeOutMusic(this.crossfadeFor(this.activeTabId))
     this.changed()
@@ -230,6 +256,8 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.fadeOutMusic(this.settings.get().playback.stopFadeMs)
     this.queue = []
     this.queueIndex = -1
+    this.userQueue = []
+    this.repeatOne = false
     this.activeTabId = null
     this.activeSceneId = null
     this.clearRandomSfx()
@@ -272,14 +300,14 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   }
 
   fadeAll(fadeMs: number): void {
-    for (const layer of this.core.allLayers()) layer.stop(fadeMs)
+    this.fadeOutLayers([...this.core.allLayers()], fadeMs)
     this.resetState()
   }
 
   toggleAmbience(trackId: string): void {
     const existing = this.ambience.get(trackId)
     if (existing) {
-      existing.stop(this.ambienceFadeMs)
+      this.fadeOutLayers([existing], this.ambienceFadeMs)
       this.ambience.delete(trackId)
     } else {
       this.unpause()
@@ -288,10 +316,62 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     this.changed()
   }
 
+  /**
+   * Plays a pad, or stops it when it is lit (still sounding, or repeating), like an ambience switch. With the
+   * "overlap" or "restart" press setting a sounding pad plays again instead, but a repeating pad always stops.
+   */
   triggerSfx(padId: string): void {
     const pad = this.library.getPad(padId)
+    const sounding = this.sfx.some((s) => s.padId === padId)
+    if (this.sfxRepeats.has(padId) || (sounding && this.settings.get().playback.sfxPress === 'stop')) {
+      this.stopSfx(padId)
+      return
+    }
     const track = this.library.getTrack(pad.trackId)
-    this.startSfxLayer(track, pad.volume, padId)
+    const layer = this.startSfxLayer(track, pad.volume, padId)
+    // repeat 0 = until stopped; 1 = once (no repeat state at all).
+    if (pad.repeat !== 1) {
+      const remaining = pad.repeat === 0 ? Number.POSITIVE_INFINITY : pad.repeat - 1
+      this.sfxRepeats.set(padId, { trackId: track.id, remaining, layerId: layer.id, timer: null })
+    }
+    this.changed()
+  }
+
+  /** Stops a pad now: every copy still sounding, and any repeats still to come. */
+  stopSfx(padId: string): void {
+    this.cancelRepeat(padId)
+    const stopping = this.sfx.filter((s) => s.padId === padId).map((s) => s.layer)
+    this.sfx = this.sfx.filter((s) => s.padId !== padId)
+    this.fadeOutLayers(stopping, SFX_STOP_FADE_MS)
+    this.changed()
+  }
+
+  /** "Add to queue": the song plays after the current one, before the playlist carries on; right away if nothing plays. */
+  addToQueue(trackId: string): void {
+    const track = this.library.getTrack(trackId)
+    if (track.kind !== 'music') return
+    this.userQueue.push(track.id)
+    if (!this.music) {
+      this.unpause()
+      this.advance(START_FADE_MS, true)
+    }
+    this.changed()
+  }
+
+  removeFromQueue(index: number): void {
+    if (index < this.userQueue.length) this.userQueue.splice(index, 1)
+    this.changed()
+  }
+
+  setRepeatOne(on: boolean): void {
+    this.repeatOne = on
+    this.changed()
+  }
+
+  /** Plays a song and keeps playing it again and again (repeat-one). */
+  playOnRepeat(trackId: string, tabId: string | null): void {
+    this.playTrack(trackId, tabId)
+    this.repeatOne = true
     this.changed()
   }
 
@@ -311,6 +391,8 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     if (this.music && layerIds.has(this.music.layer.id)) this.music = null
     this.ambience.delete(trackId)
     this.sfx = this.sfx.filter((s) => !layerIds.has(s.layer.id))
+    for (const [padId, repeat] of this.sfxRepeats) if (repeat.trackId === trackId) this.cancelRepeat(padId)
+    this.userQueue = this.userQueue.filter((id) => id !== trackId)
     const currentId = this.queue[this.queueIndex]
     this.queue = this.queue.filter((id) => id !== trackId)
     this.queueIndex = currentId && currentId !== trackId ? this.queue.indexOf(currentId) : this.queueIndex - 1
@@ -347,6 +429,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
 
   dispose(): void {
     this.clearRandomSfx()
+    this.clearSfxRepeats()
     this.core.removeWhere(() => true)
     this.player.stop(true)
     this.stream?.destroy()
@@ -373,9 +456,12 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
 
   private resetState(): void {
     this.clearRandomSfx()
+    this.clearSfxRepeats()
     this.music = null
     this.queue = []
     this.queueIndex = -1
+    this.userQueue = []
+    this.repeatOne = false
     this.activeTabId = null
     this.activeSceneId = null
     this.ambience.clear()
@@ -428,7 +514,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
   }
 
   private upNext(): string[] {
-    const out: string[] = []
+    const out: string[] = [...this.userQueue]
     if (this.queueIndex < 0) return out
     for (let i = 1; i <= UP_NEXT_COUNT && i < this.queue.length; i++) {
       let index = this.queueIndex + i
@@ -440,6 +526,48 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       out.push(this.queue[index]!)
     }
     return out
+  }
+
+  private cancelRepeat(padId: string): void {
+    const repeat = this.sfxRepeats.get(padId)
+    if (repeat?.timer) clearTimeout(repeat.timer)
+    this.sfxRepeats.delete(padId)
+  }
+
+  private clearSfxRepeats(): void {
+    for (const padId of [...this.sfxRepeats.keys()]) this.cancelRepeat(padId)
+  }
+
+  /** A repeating pad's play ended: wait the pad's gap, then play it again, until no plays are left. */
+  private continueRepeat(padId: string, layerId: string): void {
+    const repeat = this.sfxRepeats.get(padId)
+    if (!repeat || repeat.layerId !== layerId) return
+    if (repeat.remaining <= 0) {
+      this.sfxRepeats.delete(padId)
+      return
+    }
+    repeat.layerId = null
+    const gapMs = (this.library.view().sfxPads.find((p) => p.id === padId)?.repeatGapSec ?? 0) * 1000
+    repeat.timer = setTimeout(() => {
+      repeat.timer = null
+      if (this.sfxRepeats.get(padId) !== repeat) return
+      const pad = this.library.view().sfxPads.find((p) => p.id === padId)
+      const track = pad ? this.library.findTrack(pad.trackId) : undefined
+      if (!pad || !track || track.hidden) {
+        this.sfxRepeats.delete(padId)
+        this.changed()
+        return
+      }
+      try {
+        repeat.layerId = this.startSfxLayer(track, pad.volume, padId).id
+        repeat.remaining -= 1
+      } catch (error) {
+        logger.warn('Repeating effect failed', error)
+        this.sfxRepeats.delete(padId)
+      }
+      this.changed()
+    }, gapMs)
+    repeat.timer.unref?.()
   }
 
   private clearRandomSfx(): void {
@@ -511,6 +639,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       track.id
     )
     this.music = { layer, trackId: track.id, durationMs: track.durationMs, offsetMs: startMs, loop, advancing: false }
+    this.lastTrackId = track.id
 
     // Rapid tab switching can stack fading layers; keep at most three music layers alive.
     const musicLayers = this.core.allLayers().filter((l) => l.bus === 'music')
@@ -523,12 +652,41 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
 
   private fadeOutMusic(fadeMs: number): void {
     if (this.music) {
-      this.music.layer.stop(fadeMs)
+      this.fadeOutLayers([this.music.layer], fadeMs)
       this.music = null
     }
   }
 
-  private advance(crossfadeMs: number): void {
+  /**
+   * Fades layers out. While nothing pulls sound from the mixer (the bot is not in a channel yet, or the player
+   * is paused) a fade never advances, so the layers are removed now; otherwise they would sit there and fade
+   * out audibly the moment the bot joins.
+   */
+  private fadeOutLayers(layers: Layer[], fadeMs: number): void {
+    if (layers.length === 0) return
+    if (this.player.state.status === AudioPlayerStatus.Playing) {
+      for (const layer of layers) layer.stop(fadeMs)
+      return
+    }
+    const gone = new Set(layers)
+    this.core.removeWhere((layer) => gone.has(layer))
+    for (const layer of layers) this.layerTracks.delete(layer.id)
+    this.syncPause()
+  }
+
+  /**
+   * Moves to the next song: the same one again under repeat-one (unless the DM pressed Next), else the songs
+   * added to the queue, else the playlist.
+   */
+  private advance(crossfadeMs: number, manual = false): void {
+    if (this.repeatOne && !manual && this.lastTrackId) {
+      const again = this.library.findTrack(this.lastTrackId)
+      if (again && again.kind === 'music' && !again.hidden) return this.startMusic(again, crossfadeMs)
+    }
+    while (this.userQueue.length > 0) {
+      const queued = this.library.findTrack(this.userQueue.shift()!)
+      if (queued && queued.kind === 'music' && !queued.hidden) return this.startMusic(queued, crossfadeMs)
+    }
     if (this.queue.length === 0) return
     let nextIndex = this.queueIndex + 1
     if (nextIndex >= this.queue.length) {
@@ -559,9 +717,10 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
 
   private startAmbience(trackId: string): void {
     const track = this.library.getTrack(trackId)
-    if (this.ambience.size >= MAX_AMBIENCE_LAYERS) {
+    // No limit the DM would ever meet; only a guard against starting hundreds of decoders by accident.
+    if (this.ambience.size >= MAX_LIST_AMBIENCE) {
       const [oldestId, oldest] = this.ambience.entries().next().value as [string, Layer]
-      oldest.stop(this.ambienceFadeMs)
+      this.fadeOutLayers([oldest], this.ambienceFadeMs)
       this.ambience.delete(oldestId)
     }
     const layer = this.addLayer(
@@ -579,7 +738,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     const wanted = new Set(ids)
     for (const [id, layer] of this.ambience) {
       if (!wanted.has(id)) {
-        layer.stop(this.ambienceFadeMs)
+        this.fadeOutLayers([layer], this.ambienceFadeMs)
         this.ambience.delete(id)
       }
     }
@@ -588,9 +747,9 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     }
   }
 
-  private startSfxLayer(track: Track, padVolume: number, padId: string): void {
-    const { sfxPolyphony, sfxRetrigger } = this.settings.get().playback
-    if (sfxRetrigger === 'restart') {
+  private startSfxLayer(track: Track, padVolume: number, padId: string): Layer {
+    const { sfxPolyphony, sfxPress } = this.settings.get().playback
+    if (sfxPress === 'restart') {
       for (const s of this.sfx.filter((x) => x.padId === padId)) s.layer.stop(30)
       this.sfx = this.sfx.filter((x) => x.padId !== padId)
     }
@@ -607,6 +766,7 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       track.id
     )
     this.sfx.push({ layer, padId })
+    return layer
   }
 
   private addLayer(
@@ -633,7 +793,9 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
       if (reason === 'finished' && !wasAdvancing) this.advance(START_FADE_MS)
     }
     for (const [id, amb] of this.ambience) if (amb === layer) this.ambience.delete(id)
+    const effect = this.sfx.find((s) => s.layer === layer)
     this.sfx = this.sfx.filter((s) => s.layer !== layer)
+    if (effect) this.continueRepeat(effect.padId, layer.id)
     // Defer so the mixer finishes the current frame before the player is paused.
     setImmediate(() => {
       this.syncPause()
@@ -646,7 +808,8 @@ export class PlaybackController extends EventEmitter<{ changed: [] }> {
     if (music && !music.loop && !music.advancing && music.durationMs > 0) {
       const crossfade = this.crossfadeFor(this.activeTabId)
       const remaining = music.durationMs - (music.offsetMs + music.layer.positionMs)
-      if (remaining <= crossfade + FRAME_MS * 2 && this.queue.length > 0) {
+      const hasNext = this.queue.length > 0 || this.userQueue.length > 0 || this.repeatOne
+      if (remaining <= crossfade + FRAME_MS * 2 && hasNext) {
         music.advancing = true
         // Start the next track now so it overlaps the tail of the current one,
         // unless the user picked another track in the meantime.

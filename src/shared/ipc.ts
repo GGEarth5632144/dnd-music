@@ -6,7 +6,9 @@ import {
   HotkeysSchema,
   LANGUAGES,
   LayoutSchema,
-  MAX_AMBIENCE_LAYERS,
+  MAX_LIST_AMBIENCE,
+  MAX_PAD_REPEAT,
+  BOARD_KINDS,
   MAX_RANDOM_SFX,
   MAX_SCENE_SONGS,
   PlaybackSettingsSchema,
@@ -19,6 +21,7 @@ import {
   TRACK_KINDS,
   type AppState,
   type BackupInfo,
+  type BoardGroup,
   type BotInfo,
   type ImportResult,
   type LibraryLocation,
@@ -43,7 +46,7 @@ const sceneFields = {
   then: z.enum(SCENE_THEN).optional(),
   tabId: id.nullable().optional(),
   keepAmbience: z.boolean().optional(),
-  ambienceIds: z.array(id).max(MAX_AMBIENCE_LAYERS).optional(),
+  ambienceIds: z.array(id).max(MAX_LIST_AMBIENCE).optional(),
   randomSfx: z
     .object({
       padIds: z.array(id).max(MAX_RANDOM_SFX),
@@ -110,7 +113,8 @@ export const ipcSchemas = {
     id,
     title: z.string().trim().min(1).max(200).optional(),
     tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
-    volume: z.number().min(0).max(2).optional()
+    volume: z.number().min(0).max(2).optional(),
+    favorite: z.boolean().optional()
   }),
   'library.deleteTrack': z.object({ id }),
   'library.setTrackHidden': z.object({ id, hidden: z.boolean() }),
@@ -123,7 +127,7 @@ export const ipcSchemas = {
     color: z.string().max(20).optional(),
     mode: z.enum(PLAYBACK_MODES).optional(),
     crossfadeMs: z.number().int().min(0).max(15000).nullable().optional(),
-    ambienceIds: z.array(id).max(3).optional()
+    ambienceIds: z.array(id).max(MAX_LIST_AMBIENCE).optional()
   }),
   'tabs.reorder': z.object({ ids: z.array(id) }),
   'tabs.setHidden': z.object({ id, hidden: z.boolean() }),
@@ -148,9 +152,17 @@ export const ipcSchemas = {
     label: name.optional(),
     category: z.enum(SFX_CATEGORIES).optional(),
     volume: z.number().min(0).max(2).optional(),
-    slot: z.number().int().min(1).max(QUICK_SLOTS).nullable().optional()
+    slot: z.number().int().min(1).max(QUICK_SLOTS).nullable().optional(),
+    repeat: z.number().int().min(0).max(MAX_PAD_REPEAT).optional(),
+    repeatGapSec: z.number().min(0).max(600).optional()
   }),
   'sfx.deletePad': z.object({ id }),
+
+  'groups.create': z.object({ kind: z.enum(BOARD_KINDS), name: z.string().trim().min(1).max(60), itemIds: z.array(id).max(5000).optional() }),
+  'groups.rename': z.object({ id, name: z.string().trim().min(1).max(60) }),
+  'groups.delete': z.object({ id }),
+  'groups.reorder': z.object({ kind: z.enum(BOARD_KINDS), ids: z.array(id) }),
+  'groups.setItems': z.object({ id, add: z.array(id).max(5000), remove: z.array(id).max(5000) }),
 
   'scenes.create': z.object({ name, ...sceneFields }),
   'scenes.update': z.object({ id, name: name.optional(), ...sceneFields }),
@@ -164,6 +176,11 @@ export const ipcSchemas = {
   'playback.playScene': z.object({ sceneId: id }),
   'playback.next': z.undefined(),
   'playback.seek': z.object({ positionMs: z.number().finite().min(0) }),
+  'playback.addToQueue': z.object({ trackId: id }),
+  'playback.removeFromQueue': z.object({ index: z.number().int().min(0) }),
+  'playback.setRepeatOne': z.object({ on: z.boolean() }),
+  'playback.playOnRepeat': z.object({ trackId: id, tabId: id.nullable() }),
+  'playback.stopSfx': z.object({ padId: id }),
   'playback.stop': z.undefined(),
   'playback.pause': z.undefined(),
   'playback.resume': z.undefined(),
@@ -241,6 +258,11 @@ export interface IpcOutputs {
   'library.tagTracks': void
   'sfx.updatePad': SfxPad
   'sfx.deletePad': void
+  'groups.create': BoardGroup
+  'groups.rename': void
+  'groups.delete': void
+  'groups.reorder': void
+  'groups.setItems': void
   'scenes.create': Scene
   'scenes.update': Scene
   'scenes.delete': void
@@ -253,6 +275,11 @@ export interface IpcOutputs {
   'playback.playScene': void
   'playback.next': void
   'playback.seek': void
+  'playback.addToQueue': void
+  'playback.removeFromQueue': void
+  'playback.setRepeatOne': void
+  'playback.playOnRepeat': void
+  'playback.stopSfx': void
   'playback.stop': void
   'playback.pause': void
   'playback.resume': void

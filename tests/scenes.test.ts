@@ -54,7 +54,7 @@ function pathsFor(defaultLibrary: string): AppPaths {
 }
 
 function track(id: string, kind: Track['kind'] = 'music'): Track {
-  return { id, title: id, kind, source: 'user', file: `${id}.mp3`, durationMs: 60_000, gainDb: 0, volume: 1, tags: [], hidden: false, createdAt: 0 }
+  return { id, title: id, kind, source: 'user', file: `${id}.mp3`, durationMs: 60_000, gainDb: 0, volume: 1, tags: [], hidden: false, favorite: false, createdAt: 0 }
 }
 
 beforeEach(() => {
@@ -110,7 +110,8 @@ describe('scene editing', () => {
 
     const scene = library.createScene('Fight', { tabId: battle, queue: ['a1', 'm2', 'ghost'], ambienceIds: ['m1', 'a1', 'a1', 'a2', 'a3', 'a4'] })
     expect(scene.queue).toEqual(['m2'])
-    expect(scene.ambienceIds).toEqual(['a1', 'a2', 'a3'])
+    // Any number of loops (2.3 dropped the cap of three); duplicates and non-loops are still dropped.
+    expect(scene.ambienceIds).toEqual(['a1', 'a2', 'a3', 'a4'])
   })
 
   it('follows deleted tracks, tabs and effect pads', () => {

@@ -15,7 +15,7 @@ let work: string
 let library: LibraryService
 
 function track(id: string, kind: Track['kind'] = 'music'): Track {
-  return { id, title: id, kind, source: 'user', file: `${id}.mp3`, durationMs: 1000, gainDb: 0, volume: 1, tags: ['old'], hidden: false, createdAt: 0 }
+  return { id, title: id, kind, source: 'user', file: `${id}.mp3`, durationMs: 1000, gainDb: 0, volume: 1, tags: ['old'], hidden: false, favorite: false, createdAt: 0 }
 }
 
 beforeEach(() => {

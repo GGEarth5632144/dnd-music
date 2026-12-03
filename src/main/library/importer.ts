@@ -285,6 +285,7 @@ export class Importer {
       tags: [...new Set(item.tags)],
       hash: item.hash,
       hidden: false,
+      favorite: false,
       createdAt: Date.now()
     })
     if (item.kind === 'sfx') this.library.createPad(id, item.title.slice(0, 60), item.sfxCategory ?? 'other')
@@ -395,6 +396,7 @@ export class Importer {
       tags: [],
       hash,
       hidden: false,
+      favorite: false,
       createdAt: Date.now()
     })
     if (request.kind === 'sfx') {

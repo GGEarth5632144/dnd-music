@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { IconContext } from '@phosphor-icons/react'
 import { Spinner } from '@renderer/components/ui/spinner'
 import { Toaster } from '@renderer/components/ui/sonner'
@@ -6,7 +6,8 @@ import { TooltipProvider } from '@renderer/components/ui/tooltip'
 import { call, subscribe } from './lib/api'
 import { useAppearance } from './lib/appearance'
 import i18n from './lib/i18n'
-import { attempt, useStore } from './lib/store'
+import { useEnterAnimation } from './lib/motion'
+import { attempt, useStore, type View } from './lib/store'
 import { TopBar } from './components/TopBar'
 import { Dialogs } from './components/Dialogs'
 import { DropOverlay } from './components/DropOverlay'
@@ -21,6 +22,20 @@ import { UpdateGate } from './pages/UpdateGate'
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+}
+
+const VIEW_ORDER: readonly View[] = ['console', 'library', 'settings', 'licenses']
+
+/** The page area: a new page slides in from the side the top bar's highlight moved to. */
+function Main({ children }: { children: ReactNode }) {
+  const view = useStore((s) => s.view)
+  const ref = useRef<HTMLElement>(null)
+  useEnterAnimation(ref, view, VIEW_ORDER)
+  return (
+    <main ref={ref} className="min-h-0 flex-1">
+      {children}
+    </main>
+  )
 }
 
 export function App() {
@@ -112,12 +127,12 @@ export function App() {
             ) : (
               <>
                 <TopBar />
-                <main className="min-h-0 flex-1">
+                <Main>
                   {view === 'console' && <Console />}
                   {view === 'library' && <LibraryPage />}
                   {view === 'settings' && <SettingsPage onChangeToken={() => setWizardOpen(true)} />}
                   {view === 'licenses' && <LicensesPage />}
-                </main>
+                </Main>
               </>
             )}
             <Dialogs />

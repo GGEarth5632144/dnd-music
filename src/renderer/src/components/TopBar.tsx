@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from 'cn'
 import { ArrowsInSimpleIcon, BooksIcon, GearSixIcon, PushPinIcon, RobotIcon, SlidersHorizontalIcon, type Icon } from '@phosphor-icons/react'
@@ -5,6 +6,7 @@ import { Separator } from '@renderer/components/ui/separator'
 import { Tabs, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
 import { call } from '../lib/api'
 import { attempt, refreshSettings, useStore, type View } from '../lib/store'
+import { SlidingIndicator } from '../lib/motion'
 import { IconButton } from './common'
 import { VoiceControl } from './VoiceControl'
 
@@ -57,14 +59,27 @@ export function TopBar() {
   const view = useStore((s) => s.view)
   const setView = useStore((s) => s.setView)
   const alwaysOnTop = useStore((s) => s.settings!.alwaysOnTop)
+  const listRef = useRef<HTMLDivElement>(null)
+  const current = view === 'licenses' ? 'settings' : view
 
   return (
     <header className={cn('app-drag grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 pl-4', WINDOW_CONTROLS_SPACE)}>
       <BotBadge />
-      <Tabs value={view === 'licenses' ? 'settings' : view} onValueChange={(v) => setView(v as View)}>
-        <TabsList className="h-8">
+      <Tabs value={current} onValueChange={(v) => setView(v as View)}>
+        <TabsList ref={listRef} className="relative h-8">
+          <SlidingIndicator
+            containerRef={listRef}
+            watch={[current]}
+            className="rounded-full bg-background shadow-xs dark:bg-input/30 dark:ring-1 dark:ring-input"
+          />
           {NAV.map(({ view: v, icon: NavIcon }) => (
-            <TabsTrigger key={v} value={v} data-testid={`nav-${v}`} className="px-3.5 text-[0.8125rem]">
+            <TabsTrigger
+              key={v}
+              value={v}
+              data-testid={`nav-${v}`}
+              // The sliding highlight behind the triggers marks the open page.
+              className="relative z-10 px-3.5 text-[0.8125rem] data-active:bg-transparent dark:data-active:border-transparent dark:data-active:bg-transparent"
+            >
               <NavIcon weight={view === v ? 'fill' : undefined} />
               {t(`nav.${v}`)}
             </TabsTrigger>
