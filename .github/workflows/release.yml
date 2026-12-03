@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to rebuild, for example v2.2.1'
+        description: 'Version to rebuild, for example v2.2.1'
         required: true
 
 permissions:
@@ -23,17 +23,29 @@ jobs:
     runs-on: windows-latest
     env:
       # Passed to the scripts as an environment variable, never pasted into them.
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      INPUT_TAG: ${{ github.event.inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
+      # A typed tag may carry extra words ("v2.2.1 (fix)", "2.2.1"): keep only the version, as vX.Y.Z.
+      - name: Read the version tag
+        shell: bash
+        run: |
+          tag=$(printf '%s' "$INPUT_TAG" | grep -oE 'v?[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+          if [ -z "$tag" ]; then
+            echo "::error::Type only the version tag in the Tag box, for example v2.2.1"
+            exit 1
+          fi
+          [[ "$tag" == v* ]] || tag="v$tag"
+          echo "Building $tag"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: refs/tags/${{ env.TAG }}
 
       - name: Check the tag matches the app version
         shell: bash
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version tag: $TAG"; exit 1; }
           version=$(node -p "require('./package.json').version")
           [ "v$version" = "$TAG" ] || { echo "package.json is $version but the tag is $TAG"; exit 1; }
 
